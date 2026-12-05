@@ -53,6 +53,8 @@ The [Sprint Evidence skill](skills/sprint-evidence/SKILL.md) describes the reusa
 
 ## Integrate with another platform
 
+Use the [integration guide](docs/integrations.md) to connect VS Code Copilot, Google Antigravity, or a direct HTTP client to the workspace job API.
+
 Import `runSprint` from `sprint-foundry` in an ESM host. The core uses JavaScript data and promises, so it can run inside a web worker, service, or job without launching the CLI. The host supplies the agent invoker and artifact adapter. Node.js hosts can use `codexRunner` from `sprint-foundry/codex` and `createLocalArtifacts` from `sprint-foundry/local-artifacts`.
 
 Pass a `profile` to supply project-specific brief and artifact validation, case identity, evaluation, result comparison, and agent instructions. The exported `decisionProfile`, `textProfile`, and `javascriptProfile` show the contract. The profile and artifact adapter can target a different runtime while preserving the sprint and release gates.

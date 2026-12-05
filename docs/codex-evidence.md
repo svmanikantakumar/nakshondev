@@ -1,5 +1,7 @@
 # Codex Evidence Pack
 
+[MCP and HTTP integrations](integrations.md) share the same release workflow. An official MCP SDK client submitted a live Codex task, followed its second attempt through 9/9 executable and 9/9 packaged checks, and received the release and evidence download links after all three approvals.
+
 [Custom JavaScript delivery evidence](javascript-evidence.md) records a live dependency scheduler generated from a browser description and verified in a standalone WebAssembly-backed package.
 
 [Browser workspace evidence](browser-evidence.md) traces a plain-language request from intake to a downloadable release package using the integrated workspace.
