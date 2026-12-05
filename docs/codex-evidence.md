@@ -1,0 +1,50 @@
+# Codex Evidence Pack
+
+**Run mode** Live Codex  
+**Outcome** released  
+**Run window (UTC)** 2026-12-05T09:06:25.122Z to 2026-12-05T09:06:52.580Z
+
+## Lifecycle and model decisions
+
+| Role | Stage | Requested model | Effort | Outcome | Input tokens | Output tokens |
+| --- | --- | --- | --- | --- | ---: | ---: |
+| architect | Backlog refinement and sprint planning | gpt-6.2-astra | high | completed | 17847 | 174 |
+| developer | Implementation | gpt-6.2-sol | medium | completed | 18084 | 56 |
+| testDeveloper | Executable test development | gpt-6.2-sol | medium | completed | 18065 | 103 |
+| acceptanceTester | Acceptance testing | gpt-6.2-sol | medium | completed | 18297 | 46 |
+| regressionTester | Regression testing | gpt-6.2-sol | medium | completed | 18305 | 48 |
+| releaseTester | Release verification | gpt-6-luna | low | completed | 16493 | 43 |
+
+The example profile allocates high effort to design, medium effort to implementation and behavioral review, and low effort to the bounded release review. The table records the requested configuration for each turn.
+
+## Executable gates
+
+- Attempt 1 passed 7/7 executable checks and received 3/3 tester approvals.
+- Attempt 1 passed 7/7 checks through the packaged CLI in a separate process.
+
+## Codex features exercised
+
+- **Non-interactive Codex CLI** runs each role independently from the sprint coordinator.
+- **Model and reasoning-effort selection** sets budgets per role and records each request.
+- **JSONL event stream** captures turn completion and token usage where the CLI reports it.
+- **Read-only sandbox and ephemeral sessions** constrain each role to proposing artifacts.
+- **Agent handoffs** pass the architect’s design to implementation and share executable results with testers when the sprint reaches review.
+- **Parallel role execution** overlaps the developer turns and the independent acceptance and regression reviews.
+- **Repository instructions** document the platform’s own engineering workflow in `AGENTS.md`.
+
+## Additional Codex workflow evidence
+
+- Codex built-in review identified three issues in the parallel evidence workflow. The fixes preserve completed peer verdicts, record both model configurations in comparisons, and measure overlap at the invocation boundary.
+- An isolated Git worktree at commit 02fbad8 reproduced all four integration tests and the fixture rework loop.
+- The repository versions the [Sprint Evidence skill](../skills/sprint-evidence/SKILL.md) for repeatable report generation and verification.
+
+## Earlier model and effort comparison
+
+Both runs used the stock reorder brief and the parallel coordinator before packaged CLI verification was added. Each profile ran once.
+
+| Requested profile | Outcome | Executable checks | Tester sign-offs | Elapsed |
+| --- | --- | ---: | ---: | ---: |
+| Astra high for architecture, Sol medium for implementation and behavioral review, Luna low for release review | Released | 7/7 | 3/3 | 30.2 s |
+| Sol medium for all six roles | Release tester timed out twice | 8/8 | 2/3 | 201.0 s |
+
+The owner-supplied acceptance examples were the same. The test developers generated different regression cases. Timing includes runner and provider behavior, so these two observations do not isolate a model effect.

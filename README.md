@@ -27,9 +27,11 @@ Each role gets a separate non-interactive Codex session in a temporary read-only
 
 The product owner supplies the brief and acceptance examples. All executable checks and all three tester approvals are required for release. Gate failures feed the next iteration, up to three attempts. The independently developed test suite stays fixed across those attempts. A role gets one retry after its proposal fails validation or its turn times out. Other provider errors stop the sprint and are recorded. A release is written locally.
 
-The developers work concurrently from the approved plan. Acceptance and regression reviewers run concurrently after executable checks, then the release tester reviews their verdicts. The coordinator waits for every in-flight role to finish before reporting a terminal failure.
+The developers work concurrently from the approved plan. Acceptance and regression reviewers run concurrently after executable checks. The coordinator then runs the staged package in a separate Node.js process for every acceptance and regression input. The release tester reviews those results and the other testers’ verdicts. A passing package is promoted to `release/` with a sample input and instructions. The coordinator waits for every in-flight role to finish before reporting a terminal failure.
 
 ## Competition evidence
+
+The [competition evidence pack](docs/codex-evidence.md) records a live six-agent sprint and the model comparison.
 
 Each run writes an `evidence.json` file with the mode, role names, stage outputs, timestamps, requested models and reasoning levels, CLI-reported usage where available, test outcomes, tester decisions, and retrospective metrics. Fixture mode demonstrates the workflow. Run Codex mode to substantiate actual role and model usage for the competition. Review the evidence before publishing it, since the JSON can include project inputs and findings.
 

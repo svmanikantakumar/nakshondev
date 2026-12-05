@@ -1,7 +1,8 @@
-import { mkdir, writeFile, copyFile } from 'node:fs/promises';
+import { mkdir, writeFile, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { checkCases, evaluate, requireThat, validateArtifact, validateBrief } from './decision.mjs';
 import { roles, testers } from './roles.mjs';
+import { releaseCommand, verifyPackage } from './release.mjs';
 
 const save = (directory, name, value) =>
   writeFile(join(directory, name), JSON.stringify(value, null, 2) + '\n');
@@ -30,8 +31,6 @@ function verifyReview(review) {
     && Array.isArray(review.findings) && review.findings.every(hasText)
     && (review.approved || review.findings.length > 0), 'Incomplete tester verdict.');
 }
-
-const releaseCommand = 'node run.mjs <input-json-file>';
 
 export async function runSprint({ brief, directory, invoke, configuration, mode, maxAttempts = 3 }) {
   validateBrief(brief);
@@ -134,21 +133,21 @@ export async function runSprint({ brief, directory, invoke, configuration, mode,
         }, verifyReview);
         reviews.push({ ...review, tester });
       }));
+      const { staged, verification } = await verifyPackage({ directory, attempt, brief, candidate, checks });
+      iteration.packageChecks = verification;
       const releaseTester = testers[2];
-      const releaseReview = await act(releaseTester, { ...reviewContext, reviews }, verifyReview);
+      const releaseReview = await act(releaseTester, {
+        ...reviewContext, reviews, packageChecks: verification
+      }, verifyReview);
       reviews.push({ ...releaseReview, tester: releaseTester });
       feedback = [
         ...checks.filter(check => !check.passed),
+        ...verification.filter((check, index) => !check.passed && checks[index].passed),
         ...reviews.filter(review => !review.approved)
       ];
       if (feedback.length > 0) continue;
 
-      await mkdir(join(directory, 'release'));
-      const release = join(directory, 'release');
-      await save(release, 'service.json', { brief, candidate });
-      for (const file of ['decision.mjs', 'run.mjs']) {
-        await copyFile(new URL(file, import.meta.url), join(release, file));
-      }
+      await rename(staged, join(directory, 'release'));
       report.releaseCommand = releaseCommand;
       report.status = 'released';
       break;
@@ -157,6 +156,8 @@ export async function runSprint({ brief, directory, invoke, configuration, mode,
     report.retrospective = {
       iterations: report.iterations.length,
       failedChecks: report.iterations.flatMap(item => item.checks).filter(check => !check.passed).length,
+      failedPackageChecks: report.iterations.flatMap(item => item.packageChecks ?? [])
+        .filter(check => !check.passed).length,
       rejectedReviews: report.iterations.flatMap(item => item.reviews).filter(review => !review.approved).length
     };
   } catch (error) {

@@ -16,11 +16,14 @@ test('a passing fixture release follows a failed gate and executes independently
     assert.equal(report.mode, 'fixture');
     assert.equal(report.iterations.length, 2);
     assert.ok(report.iterations[0].checks.some(check => !check.passed));
+    assert.ok(report.iterations[0].packageChecks.some(check => !check.passed));
     assert.ok(report.iterations[1].checks.every(check => check.passed));
+    assert.equal(report.iterations[1].packageChecks.length, report.iterations[1].checks.length);
+    assert.ok(report.iterations[1].packageChecks.every(check => check.passed));
     assert.ok(report.iterations[1].reviews.every(review => review.approved));
     assert.deepEqual(new Set(report.stages.map(stage => stage.role)), new Set(Object.keys(roles)));
     const result = execFileSync(process.execPath, [
-      join(directory, 'release', 'run.mjs'), 'examples/input.json'
+      join(directory, 'release', 'run.mjs'), join(directory, 'release', 'input.json')
     ], { encoding: 'utf8' });
     assert.deepEqual(JSON.parse(result), { result: 'reorder' });
     const evidence = execFileSync(process.execPath, [

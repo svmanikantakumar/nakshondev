@@ -62,6 +62,8 @@ try {
       const approvals = reviews.filter(review => review.approved).length;
       return `- Attempt ${attempt} passed ${passed}/${checks.length} executable checks and received ${approvals}/3 tester approvals.`;
     }),
+    ...report.iterations.filter(item => Array.isArray(item.packageChecks)).map(({ attempt, packageChecks }) =>
+      `- Attempt ${attempt} passed ${packageChecks.filter(check => check.passed).length}/${packageChecks.length} checks through the packaged CLI in a separate process.`),
     ...(report.iterations.length === 0 ? ['- The run did not reach executable gates.'] : []),
     '',
     ...(baseline ? [

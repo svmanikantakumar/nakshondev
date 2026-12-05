@@ -21,7 +21,7 @@ export const roles = {
   },
   releaseTester: {
     stage: 'Release verification', effort: 'low',
-    instruction: 'Review the runnable artifact, release instructions, validation results, and any unresolved risk.'
+    instruction: 'Review the packaged CLI results in packageChecks, the release command, prior tester verdicts, and any unresolved risk.'
   }
 };
 
