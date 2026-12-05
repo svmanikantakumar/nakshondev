@@ -4,9 +4,11 @@ Sprint Foundry is a local AI delivery workspace. Describe the software you need 
 
 ## Open the workspace
 
-Use Node.js 22 or newer and an authenticated Codex CLI. Run `npm start`, then open [Sprint Foundry on localhost](http://127.0.0.1:4173). Describe a task or choose **Use an example**, then select **Start delivery**. The run shows planning, development, integration checks, tester verdicts, and downloads when the release passes.
+Use Node.js 22 or newer and an authenticated Codex CLI. Run `npm ci --ignore-scripts` followed by `npm start`, then open [Sprint Foundry on localhost](http://127.0.0.1:4173). Describe a task or choose **Use an example**, then select **Start delivery**. The run shows planning, development, integration checks, tester verdicts, and downloads when the release passes.
 
-**Max workers** controls concurrent turns for a job. Set the shared capacity and number of concurrent jobs with `node web/start.mjs --capacity 12 --parallel-jobs 3`. An intake plan can deliver up to four independent projects in one job. The built-in delivery profiles cover numeric decision services and text pipelines. Other requests receive an explanation of the missing capability.
+**Max workers** controls concurrent turns for a job. Set the shared capacity and number of concurrent jobs with `node web/start.mjs --capacity 12 --parallel-jobs 3`. An intake plan can deliver up to four independent projects in one job. The built-in profiles cover numeric decisions, text pipelines, and custom JavaScript over JSON data. Try describing a dependency scheduler, pricing calculation, or structured data transformation. Requests that need capabilities outside the enabled profiles receive an explanation in the run.
+
+The custom JavaScript runtime evaluates synchronous JSON-to-JSON functions in fresh QuickJS WebAssembly contexts with time, stack, and memory limits. Generated code has no host file system, network, Node.js APIs, or external packages. The build verifies the same source through the bundled Node.js CLI, and the released ZIP includes the runtime dependencies.
 
 To try the browser without Codex credentials, run `node web/start.mjs --demo` and choose **Use an example**. This fixture demonstrates a rejected first attempt and successful rework. The UI marks fixture and Codex runs separately.
 
@@ -53,7 +55,7 @@ The [Sprint Evidence skill](skills/sprint-evidence/SKILL.md) describes the reusa
 
 Import `runSprint` from `sprint-foundry` in an ESM host. The core uses JavaScript data and promises, so it can run inside a web worker, service, or job without launching the CLI. The host supplies the agent invoker and artifact adapter. Node.js hosts can use `codexRunner` from `sprint-foundry/codex` and `createLocalArtifacts` from `sprint-foundry/local-artifacts`.
 
-Pass a `profile` to supply project-specific brief and artifact validation, case identity, evaluation, result comparison, and agent instructions. The exported `decisionProfile` and `textProfile` show the contract. The profile and artifact adapter can target a different runtime while preserving the sprint and release gates.
+Pass a `profile` to supply project-specific brief and artifact validation, case identity, evaluation, result comparison, and agent instructions. The exported `decisionProfile`, `textProfile`, and `javascriptProfile` show the contract. The profile and artifact adapter can target a different runtime while preserving the sprint and release gates.
 
 | Interface | Host supplies |
 | --- | --- |

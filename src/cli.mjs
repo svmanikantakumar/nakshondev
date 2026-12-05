@@ -7,7 +7,7 @@ import { requireThat } from './decision.mjs';
 import { roles } from './roles.mjs';
 import { modelConfiguration } from './model-config.mjs';
 import { runSprint } from './sprint.mjs';
-import { decisionProfile, textProfile } from './index.mjs';
+import { decisionProfile, textProfile, javascriptProfile } from './index.mjs';
 
 const demoRunner = async (role, { attempt, checks }) => {
   const artifacts = {
@@ -49,7 +49,7 @@ try {
     || (mode === 'codex' && briefPath && configPath && positionals.length <= 4),
     'Usage: node src/cli.mjs demo | codex <brief.json> <models.json> [new-output-directory] [--profile <id>] [--previous <service.json>]');
   const isDemo = mode === 'demo';
-  const projectProfile = [decisionProfile, textProfile]
+  const projectProfile = [decisionProfile, textProfile, javascriptProfile]
     .find(entry => entry.id === (values.profile ?? decisionProfile.id));
   requireThat(projectProfile, `Unknown project profile ${values.profile}.`);
   const brief = await readJson(isDemo ? new URL('../examples/brief.json', import.meta.url) : briefPath);

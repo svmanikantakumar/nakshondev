@@ -1,6 +1,6 @@
 {
   "name": "sprint-foundry",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -9,11 +9,16 @@
     "./local": "./src/sprint.mjs",
     "./local-artifacts": "./src/release.mjs"
   },
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "test": "node --test",
     "start": "node web/start.mjs",
     "demo": "node src/cli.mjs demo",
     "evidence": "node src/evidence.mjs"
+  },
+  "dependencies": {
+    "quickjs-emscripten": "0.32.0"
   }
 }

@@ -1,17 +1,21 @@
 import { execFile } from 'node:child_process';
-import { copyFile, mkdir, rename, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
+import { createHash } from 'node:crypto';
+import { stageJavascriptDependencies } from './javascript-package.mjs';
 
 const execute = promisify(execFile);
 const releaseCommand = 'node run.mjs input.json';
 const runtimes = {
   'numeric-decision': { 'run.mjs': 'run.mjs', 'decision.mjs': 'decision.mjs' },
-  'text-pipeline': { 'run.mjs': 'run-text.mjs', 'text.mjs': 'text.mjs' }
+  'text-pipeline': { 'run.mjs': 'run-text.mjs', 'text.mjs': 'text.mjs' },
+  'javascript-module': { 'run.mjs': 'run-javascript.mjs', 'javascript.mjs': 'javascript.mjs' }
 };
 
 const save = (directory, name, value) =>
   writeFile(join(directory, name), JSON.stringify(value, null, 2) + '\n');
+const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 
 export function createLocalArtifacts(directory, profileId = 'numeric-decision') {
   const runtime = Object.hasOwn(runtimes, profileId) ? runtimes[profileId] : null;
@@ -23,14 +27,21 @@ export function createLocalArtifacts(directory, profileId = 'numeric-decision') 
     },
     checkpoint: snapshot => save(directory, 'evidence.json', snapshot),
     verify: context => verifyPackage({ ...context, directory, runtime, profileId }),
-    promote: handle => rename(handle, join(directory, 'release'))
+    async promote({ staged, digest }) {
+      if (hash(await readFile(join(staged, 'service.json'))) !== digest) {
+        throw new Error('Staged service manifest changed after verification.');
+      }
+      await rename(staged, join(directory, 'release'));
+    }
   };
 }
 
 async function verifyPackage({ directory, attempt, brief, candidate, checks, acceptance, runtime, profileId }) {
   const staged = resolve(directory, `candidate-${attempt}`);
   await mkdir(staged);
-  await save(staged, 'service.json', { profile: profileId, brief, candidate, acceptance });
+  const service = JSON.stringify({ profile: profileId, brief, candidate, acceptance }, null, 2) + '\n';
+  await writeFile(join(staged, 'service.json'), service);
+  const digest = hash(service);
   await save(staged, 'input.json', brief.acceptance[0].input);
   await writeFile(join(staged, 'README.txt'), `Requires Node.js 22 or newer. Run ${releaseCommand}.\n`);
   for (const [file, source] of Object.entries({
@@ -38,6 +49,7 @@ async function verifyPackage({ directory, attempt, brief, candidate, checks, acc
   })) {
     await copyFile(new URL(source, import.meta.url), join(staged, file));
   }
+  if (profileId === 'javascript-module') await stageJavascriptDependencies(staged);
 
   const results = [];
   const scratch = resolve(directory, 'verification-input.json');
@@ -54,5 +66,5 @@ async function verifyPackage({ directory, attempt, brief, candidate, checks, acc
       results.push({ error: error.message });
     }
   }
-  return { handle: staged, results, releaseCommand };
+  return { handle: { staged, digest }, results, releaseCommand, digest };
 }

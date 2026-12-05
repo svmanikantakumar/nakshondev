@@ -67,6 +67,8 @@ try {
     }),
     ...report.iterations.filter(item => Array.isArray(item.packageChecks)).map(({ attempt, packageChecks }) =>
       `- Attempt ${attempt} passed ${packageChecks.filter(check => check.passed).length}/${packageChecks.length} checks through the packaged CLI in a separate process.`),
+    ...report.iterations.filter(item => /^[0-9a-f]{64}$/u.test(item.packageDigest ?? '')).map(({ attempt, packageDigest }) =>
+      `- Attempt ${attempt} verified service manifest SHA-256 \`${packageDigest}\`.`),
     ...(report.iterations.length === 0 ? ['- The run did not reach executable gates.'] : []),
     '',
     ...(baseline ? [

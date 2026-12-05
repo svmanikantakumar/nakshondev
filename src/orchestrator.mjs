@@ -144,7 +144,7 @@ export async function runSprint({
         }, validateReview);
         reviews.push({ ...review, tester });
       }));
-      const { handle, results, releaseCommand } = await verify({
+      const { handle, results, releaseCommand, digest } = await verify({
         attempt, brief, candidate, checks, acceptance: [...brief.acceptance, ...retainedAcceptance]
       });
       requireThat(Array.isArray(results) && results.length === checks.length,
@@ -154,9 +154,10 @@ export async function runSprint({
         return { suite, input, expected, actual, error, passed: !error && profile.matches(actual, expected) };
       });
       iteration.packageChecks = verification;
+      if (digest) iteration.packageDigest = digest;
       const releaseTester = testers[2];
       const releaseReview = await act(releaseTester, {
-        ...reviewContext, reviews, releaseCommand, packageChecks: verification
+        ...reviewContext, reviews, releaseCommand, packageChecks: verification, packageDigest: digest
       }, validateReview);
       reviews.push({ ...releaseReview, tester: releaseTester });
       feedback = [
