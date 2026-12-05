@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f6ef">
+  <title>Sprint Foundry — Autonomous delivery</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#main" aria-label="Sprint Foundry workspace">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        Sprint<span class="brand-accent">Foundry</span>
+      </a>
+      <nav class="nav" aria-label="Workspace navigation">
+        <a href="#new-task">New task</a>
+        <a href="#runs">Runs</a>
+      </nav>
+      <span class="connection" id="connection" data-state="connecting"><i></i><span>Connecting</span></span>
+    </div>
+  </header>
+
+  <main class="shell" id="main">
+    <div class="intro">
+      <div>
+        <p class="kicker">Autonomous delivery workspace</p>
+        <h1>Describe the work.</h1>
+        <p class="intro-text">Sprint Foundry plans, builds, verifies, and packages your task.</p>
+      </div>
+      <ol class="flow" aria-label="Delivery workflow">
+        <li data-phase="planning">Plan</li>
+        <li data-phase="running">Build</li>
+        <li data-phase="verifying">Verify</li>
+        <li data-phase="released">Release</li>
+      </ol>
+    </div>
+
+    <div class="workspace">
+      <section class="card task-card" id="new-task" aria-labelledby="task-title">
+        <div class="card-heading">
+          <span class="section-mark section-mark-new" aria-hidden="true">+</span>
+          <h2 id="task-title">New task</h2>
+        </div>
+        <form id="task-form">
+          <div class="label-row">
+            <label for="description">What should we build?</label>
+            <button class="text-button" type="button" id="example">Use an example</button>
+          </div>
+          <textarea id="description" name="description" required maxlength="4000" placeholder="Describe the outcome and what a successful result should do." aria-describedby="description-hint"></textarea>
+          <p class="field-note" id="description-hint">Include inputs, expected behavior, and any edge cases you care about.</p>
+
+          <div class="workers">
+            <div>
+              <label for="workers">Max workers</label>
+              <p class="field-note" id="worker-hint">Limits how many workers can run at once.</p>
+            </div>
+            <div class="worker-control">
+              <input id="workers" name="workers" type="range" min="1" max="6" value="4" aria-describedby="worker-hint">
+              <output id="worker-value" for="workers">4</output>
+            </div>
+          </div>
+
+          <div class="form-footer">
+            <button class="primary-button" id="launch" type="submit"><span aria-hidden="true">↗</span> <span>Start delivery</span></button>
+            <p class="form-message" id="form-message" role="status"></p>
+          </div>
+        </form>
+      </section>
+
+      <section class="card activity-card" id="runs" aria-labelledby="activity-title">
+        <div class="card-heading">
+          <span class="section-mark section-mark-activity" aria-hidden="true">≋</span>
+          <h2 id="activity-title">Run activity</h2>
+          <span class="activity-count" id="run-count">0 runs</span>
+        </div>
+        <p class="activity-notice" id="activity-notice" role="status"></p>
+        <ul class="run-list" id="run-list" aria-label="Delivery runs"></ul>
+        <div class="run-detail" id="run-detail" aria-busy="false">
+          <div class="empty">
+            <span class="empty-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+            <h3>No runs yet</h3>
+            <p>Start a task to see its progress and deliverables here.</p>
+          </div>
+        </div>
+        <p id="run-announcement" class="visually-hidden" role="status"></p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

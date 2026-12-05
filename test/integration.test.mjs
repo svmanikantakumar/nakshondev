@@ -64,3 +64,27 @@ test('a conflicting prior acceptance expectation is rejected before any platform
     previousAcceptance: [{ input: { minimum: 5, stock: 2 }, expected: 'hold' }]
   }), /conflicting outcomes/);
 });
+
+test('reviewer-supplied checks run in the next sprint without rewriting developer evidence', async () => {
+  const addition = { input: { stock: 11, minimum: 11 }, expected: 'hold' };
+  const report = await runSprint({
+    brief, previousAcceptance,
+    async invoke(role, context) {
+      if (role === 'regressionTester' && context.attempt === 1) {
+        return { artifact: { approved: false, summary: 'Cover equality at a second value.',
+          findings: ['Run the supplied case.'], additionalCases: [addition] } };
+      }
+      return invoke(role, context);
+    },
+    artifacts: {
+      initialize() {},
+      checkpoint() {},
+      verify({ checks }) { return { results: checks.map(check => ({ actual: check.actual })) }; },
+      promote() {}
+    }
+  });
+  assert.equal(report.status, 'released');
+  assert.equal(report.iterations.length, 2);
+  assert.ok(report.iterations[1].packageChecks.some(check => check.input.stock === 11 && check.passed));
+  assert.equal(report.stages.find(stage => stage.role === 'testDeveloper').artifact.cases.length, 2);
+});

@@ -42,6 +42,7 @@ try {
     '',
     `**Run mode** ${live ? 'Live Codex' : report.mode === 'fixture' ? 'Fixture simulation' : cell(report.mode)}`,
     '',
+    ...(report.profile ? [`**Project profile** ${cell(report.profile)}`, ''] : []),
     `**Outcome** ${cell(report.status)}`,
     '',
     `**Run window (UTC)** ${cell(report.startedAt)} to ${cell(report.finishedAt)}`,

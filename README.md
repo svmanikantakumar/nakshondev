@@ -1,6 +1,14 @@
 # Sprint Foundry
 
-Sprint Foundry takes an Agile story and an acceptance contract through planning, implementation, testing, rework, and a runnable release. The first version delivers decision services that map numeric inputs to named outcomes using ordered rules.
+Sprint Foundry is a local AI delivery workspace. Describe the software you need in the browser. The planner derives acceptance examples and chooses a delivery profile. Workers implement and integrate the output, reviewers verify it, and the platform makes a runnable package available after release checks pass.
+
+## Open the workspace
+
+Use Node.js 22 or newer and an authenticated Codex CLI. Run `npm start`, then open [Sprint Foundry on localhost](http://127.0.0.1:4173). Describe a task or choose **Use an example**, then select **Start delivery**. The run shows planning, development, integration checks, tester verdicts, and downloads when the release passes.
+
+**Max workers** controls concurrent turns for a job. Set the shared capacity and number of concurrent jobs with `node web/start.mjs --capacity 12 --parallel-jobs 3`. An intake plan can deliver up to four independent projects in one job. The built-in delivery profiles cover numeric decision services and text pipelines. Other requests receive an explanation of the missing capability.
+
+To try the browser without Codex credentials, run `node web/start.mjs --demo` and choose **Use an example**. This fixture demonstrates a rejected first attempt and successful rework. The UI marks fixture and Codex runs separately.
 
 ## Run the sample
 
@@ -25,9 +33,9 @@ Each role gets a separate non-interactive Codex session in a temporary read-only
 | Tester 2 | Review regression coverage and boundary behavior |
 | Tester 3 | Verify release readiness |
 
-The product owner supplies the brief and acceptance examples. All executable checks and all three tester approvals are required for release. Gate failures feed the next iteration, up to three attempts. The independently developed test suite stays fixed across those attempts. A role gets one retry after its proposal fails validation or its turn times out. Other provider errors stop the sprint and are recorded. A release is written locally.
+The CLI accepts an owner-authored brief and acceptance examples. In the browser, the planner derives the acceptance examples from the description. All executable checks and all three tester approvals are required for release. Gate failures feed the next iteration, up to three attempts. Previously validated cases remain in the suite across attempts. A role gets one retry after its proposal fails validation or its turn times out. Other provider errors stop the sprint and are recorded. A release is written locally.
 
-The developers work concurrently from the approved plan. Acceptance and regression reviewers run concurrently after executable checks. The coordinator then runs the staged package in a separate Node.js process for every acceptance and regression input. The release tester reviews those results and the other testers’ verdicts. A passing package is promoted to `release/` with a sample input and instructions. The coordinator waits for every in-flight role to finish before reporting a terminal failure.
+The developers and the independent acceptance and regression reviewers can work concurrently within the configured worker limit. The coordinator runs the staged package in a separate process for every acceptance and regression input. Reviewers can supply additional executable cases for a correction attempt. The release tester reviews the packaged results and prior verdicts. A passing package includes a sample input and instructions.
 
 ## Competition evidence
 
@@ -44,6 +52,8 @@ The [Sprint Evidence skill](skills/sprint-evidence/SKILL.md) describes the reusa
 ## Integrate with another platform
 
 Import `runSprint` from `sprint-foundry` in an ESM host. The core uses JavaScript data and promises, so it can run inside a web worker, service, or job without launching the CLI. The host supplies the agent invoker and artifact adapter. Node.js hosts can use `codexRunner` from `sprint-foundry/codex` and `createLocalArtifacts` from `sprint-foundry/local-artifacts`.
+
+Pass a `profile` to supply project-specific brief and artifact validation, case identity, evaluation, result comparison, and agent instructions. The exported `decisionProfile` and `textProfile` show the contract. The profile and artifact adapter can target a different runtime while preserving the sprint and release gates.
 
 | Interface | Host supplies |
 | --- | --- |

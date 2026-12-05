@@ -1,18 +1,14 @@
-import { checkCases, requireThat } from './decision.mjs';
+import { requireThat } from './contracts.mjs';
 
-export function acceptanceKey(brief, test) {
-  return JSON.stringify(brief.inputs.map(name => test.input[name]));
-}
-
-export function retainAcceptance(brief, previous) {
+export function retainAcceptance(profile, brief, previous) {
   const current = new Map();
   const retained = new Map();
-  checkCases(brief, previous, 0);
+  profile.checkCases(brief, previous, 0);
   for (const [cases, destination] of [[brief.acceptance, current], [previous, retained]]) {
     for (const test of cases) {
-      const key = acceptanceKey(brief, test);
+      const key = profile.key(brief, test);
       const existing = current.get(key) ?? retained.get(key);
-      requireThat(!existing || existing.expected === test.expected,
+      requireThat(!existing || profile.matches(existing.expected, test.expected),
         'Acceptance contract has conflicting outcomes for the same input.');
       if (!existing) destination.set(key, test);
     }

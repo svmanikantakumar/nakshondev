@@ -5,7 +5,9 @@ import { parseArgs } from 'node:util';
 import { codexRunner } from './codex.mjs';
 import { requireThat } from './decision.mjs';
 import { roles } from './roles.mjs';
+import { modelConfiguration } from './model-config.mjs';
 import { runSprint } from './sprint.mjs';
+import { decisionProfile, textProfile } from './index.mjs';
 
 const demoRunner = async (role, { attempt, checks }) => {
   const artifacts = {
@@ -40,34 +42,32 @@ const readJson = async path => JSON.parse(await readFile(path, 'utf8'));
 
 try {
   const { positionals, values } = parseArgs({
-    allowPositionals: true, options: { previous: { type: 'string' } }
+    allowPositionals: true, options: { previous: { type: 'string' }, profile: { type: 'string' } }
   });
   const [mode, briefPath, configPath, outputPath] = positionals;
-  requireThat((mode === 'demo' && positionals.length === 1 && !values.previous)
+  requireThat((mode === 'demo' && positionals.length === 1 && !values.previous && !values.profile)
     || (mode === 'codex' && briefPath && configPath && positionals.length <= 4),
-    'Usage: node src/cli.mjs demo | codex <brief.json> <models.json> [new-output-directory] [--previous <service.json>]');
+    'Usage: node src/cli.mjs demo | codex <brief.json> <models.json> [new-output-directory] [--profile <id>] [--previous <service.json>]');
   const isDemo = mode === 'demo';
+  const projectProfile = [decisionProfile, textProfile]
+    .find(entry => entry.id === (values.profile ?? decisionProfile.id));
+  requireThat(projectProfile, `Unknown project profile ${values.profile}.`);
   const brief = await readJson(isDemo ? new URL('../examples/brief.json', import.meta.url) : briefPath);
   const previous = values.previous ? await readJson(values.previous) : null;
+  requireThat(!previous || (previous.profile ?? decisionProfile.id) === projectProfile.id,
+    'Previous release must use the same project profile.');
   const previousAcceptance = previous?.acceptance ?? previous?.brief?.acceptance;
   requireThat(!values.previous || Array.isArray(previousAcceptance),
     'Previous service must contain a published acceptance contract.');
   const profile = isDemo ? {} : await readJson(configPath);
-  const configuration = Object.fromEntries(Object.entries(roles).map(([role, definition]) => {
-    if (isDemo) return [role, {}];
-    const model = profile[role]?.model ?? profile.model;
-    const effort = profile[role]?.effort ?? definition.effort;
-    requireThat(typeof model === 'string' && model.trim(), `Missing model for ${role}.`);
-    requireThat(['none', 'minimal', 'low', 'medium', 'high', 'xhigh'].includes(effort),
-      `Unsupported effort for ${role}.`);
-    return [role, { model, effort }];
-  }));
+  const configuration = isDemo ? Object.fromEntries(Object.keys(roles).map(role => [role, {}]))
+    : modelConfiguration(profile);
   const runsRoot = process.env.SPRINT_FOUNDRY_RUNS ?? 'runs';
   if (!outputPath) await mkdir(runsRoot, { recursive: true });
   const directory = resolve(outputPath ?? resolve(runsRoot, `${mode}-${randomUUID()}`));
   const report = await runSprint({
-    brief, directory, previousAcceptance, configuration, mode: isDemo ? 'fixture' : 'codex',
-    invoke: isDemo ? demoRunner : codexRunner(configuration)
+    brief, directory, previousAcceptance, configuration, profile: projectProfile, mode: isDemo ? 'fixture' : 'codex',
+    invoke: isDemo ? demoRunner : codexRunner(configuration, projectProfile)
   });
   for (const iteration of report.iterations) {
     console.log(`Attempt ${iteration.attempt}: ${iteration.checks.filter(check => check.passed).length}/${iteration.checks.length} checks passed`);

@@ -1,0 +1,9 @@
+{
+  "name": "Title slug generator",
+  "goal": "Trim leading and trailing whitespace, convert to lowercase, and replace each run of whitespace with one hyphen. Preserve punctuation, Unicode letters and existing hyphens. A whitespace-only title yields an empty string.",
+  "acceptance": [
+    { "input": "  Sprint Foundry  ", "expected": "sprint-foundry" },
+    { "input": "Café\tmenu!", "expected": "café-menu!" },
+    { "input": "  ", "expected": "" }
+  ]
+}

@@ -1,6 +1,7 @@
-import { checkCases, evaluate, requireThat, validateArtifact, validateBrief } from './decision.mjs';
+import { requireThat } from './contracts.mjs';
 import { roles, testers } from './roles.mjs';
-import { acceptanceKey, retainAcceptance } from './acceptance.mjs';
+import { retainAcceptance } from './acceptance.mjs';
+import { decisionProfile } from './profiles/decision.mjs';
 
 const hasText = value => typeof value === 'string' && value.trim().length > 0;
 
@@ -10,9 +11,9 @@ function verifyPlan(plan) {
     && Array.isArray(plan.risks) && plan.risks.every(hasText), 'Incomplete sprint plan.');
 }
 
-function verifyTests(brief, retainedAcceptance, artifact) {
-  checkCases(brief, artifact?.cases, 2);
-  const key = test => acceptanceKey(brief, test);
+function verifyTests(profile, brief, retainedAcceptance, artifact) {
+  profile.checkCases(brief, artifact?.cases, 2);
+  const key = test => profile.key(brief, test);
   const seen = new Set([...brief.acceptance, ...retainedAcceptance].map(key));
   for (const test of artifact.cases) {
     const id = key(test);
@@ -21,23 +22,25 @@ function verifyTests(brief, retainedAcceptance, artifact) {
   }
 }
 
-function verifyReview(review) {
+function verifyReview(profile, brief, review) {
   requireThat(typeof review?.approved === 'boolean' && hasText(review.summary)
     && Array.isArray(review.findings) && review.findings.every(hasText)
     && (review.approved || review.findings.length > 0), 'Incomplete tester verdict.');
+  if (review.additionalCases !== undefined) profile.checkCases(brief, review.additionalCases, 0);
 }
 
 export async function runSprint({
-  brief, artifacts, invoke, previousAcceptance = [], configuration = {}, mode = 'integration', maxAttempts = 3
+  brief, artifacts, invoke, profile = decisionProfile,
+  previousAcceptance = [], configuration = {}, mode = 'integration', maxAttempts = 3
 }) {
-  validateBrief(brief);
+  profile.validateBrief(brief);
   requireThat(Number.isInteger(maxAttempts) && maxAttempts > 0, 'Invalid retry limit.');
   requireThat(typeof invoke === 'function', 'An agent invoker is required.');
-  const retainedAcceptance = retainAcceptance(brief, previousAcceptance);
+  const retainedAcceptance = retainAcceptance(profile, brief, previousAcceptance);
   const { initialize, checkpoint: persist, verify, promote } = artifacts;
   await initialize(brief);
   const report = {
-    project: brief.name, mode, startedAt: new Date().toISOString(),
+    project: brief.name, profile: profile.id, mode, startedAt: new Date().toISOString(),
     status: 'running', stages: [], iterations: []
   };
   let pendingCheckpoint = Promise.resolve();
@@ -111,29 +114,34 @@ export async function runSprint({
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       const context = { brief, retainedAcceptance, plan, attempt, feedback };
       const [candidate, testArtifact] = await runTogether([
-        act('developer', context, value => validateArtifact(brief, value)),
+        act('developer', context, value => profile.validateArtifact(brief, value)),
         cases ? Promise.resolve({ cases })
           : act('testDeveloper', { brief, retainedAcceptance, plan },
-            value => verifyTests(brief, retainedAcceptance, value))
+            value => verifyTests(profile, brief, retainedAcceptance, value))
       ]);
-      cases = testArtifact.cases;
-      const check = (suite, tests) => tests.map(test => {
-        const actual = evaluate(brief, candidate, test.input);
-        return { suite, ...test, actual, passed: actual === test.expected };
-      });
-      const checks = [
-        ...check('acceptance', brief.acceptance),
-        ...check('compatibility', retainedAcceptance),
-        ...check('regression', cases)
-      ];
+      cases ??= [...testArtifact.cases];
+      const checks = [];
+      for (const [suite, tests] of [
+        ['acceptance', brief.acceptance], ['compatibility', retainedAcceptance], ['regression', cases]
+      ]) {
+        for (const { input, expected } of tests) {
+          try {
+            const actual = await profile.evaluate(brief, candidate, input);
+            checks.push({ suite, input, expected, actual, passed: profile.matches(actual, expected) });
+          } catch (error) {
+            checks.push({ suite, input, expected, passed: false, error: error.message });
+          }
+        }
+      }
       const reviews = [];
       const iteration = { attempt, checks, reviews };
       report.iterations.push(iteration);
       const reviewContext = { ...context, candidate, checks };
+      const validateReview = value => verifyReview(profile, brief, value);
       await runTogether(testers.slice(0, 2).map(async tester => {
         const review = await act(tester, {
           ...reviewContext, reviews: []
-        }, verifyReview);
+        }, validateReview);
         reviews.push({ ...review, tester });
       }));
       const { handle, results, releaseCommand } = await verify({
@@ -143,19 +151,33 @@ export async function runSprint({
         'Release verifier must return one result per executable check.');
       const verification = checks.map(({ suite, input, expected }, index) => {
         const { actual, error } = results[index] ?? {};
-        return { suite, input, expected, actual, error, passed: !error && actual === expected };
+        return { suite, input, expected, actual, error, passed: !error && profile.matches(actual, expected) };
       });
       iteration.packageChecks = verification;
       const releaseTester = testers[2];
       const releaseReview = await act(releaseTester, {
         ...reviewContext, reviews, releaseCommand, packageChecks: verification
-      }, verifyReview);
+      }, validateReview);
       reviews.push({ ...releaseReview, tester: releaseTester });
       feedback = [
         ...checks.filter(check => !check.passed),
         ...verification.filter((check, index) => !check.passed && checks[index].passed),
         ...reviews.filter(review => !review.approved)
       ];
+      const tested = new Map(checks.map(test => [profile.key(brief, test), test.expected]));
+      for (const review of reviews) {
+        for (const test of review.additionalCases ?? []) {
+          const key = profile.key(brief, test);
+          if (tested.has(key)) {
+            requireThat(profile.matches(tested.get(key), test.expected),
+              'A reviewer requested a test that conflicts with the established acceptance or regression contract.');
+            continue;
+          }
+          tested.set(key, test.expected);
+          cases.push(test);
+          feedback.push({ newRegressionCase: test, reviewer: review.tester });
+        }
+      }
       if (feedback.length > 0) continue;
 
       await promote(handle);

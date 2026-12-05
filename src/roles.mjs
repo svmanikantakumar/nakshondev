@@ -5,11 +5,11 @@ export const roles = {
   },
   developer: {
     stage: 'Implementation', effort: 'medium',
-    instruction: 'Return {"rules":[{"left":"input name","op":"lt","right":{"input":"input name"},"result":"outcome"}],"fallback":"outcome"}. Rules run in order. Operators are lt, lte, eq, gte, gt. Right may also be a finite numeric literal. Address gate feedback when supplied.'
+    instruction: 'Implement the approved story and address gate feedback when supplied.'
   },
   testDeveloper: {
     stage: 'Executable test development', effort: 'medium',
-    instruction: 'Return {"cases":[{"input":{"inputName":0},"expected":"outcome"}]}. Provide at least two cases. Compare inputs against brief.acceptance, retainedAcceptance, and every case you are returning. Each input combination must be new. Derive expectations from the brief and cover edge cases.'
+    instruction: 'Design independent executable cases against the product brief.'
   },
   acceptanceTester: {
     stage: 'Acceptance testing', effort: 'medium',
@@ -21,7 +21,7 @@ export const roles = {
   },
   releaseTester: {
     stage: 'Release verification', effort: 'low',
-    instruction: 'Review the packaged CLI results in packageChecks, the release command, prior tester verdicts, and any unresolved risk.'
+    instruction: 'Review the packaged runtime results in packageChecks, the release instructions, prior tester verdicts, and any unresolved risk.'
   }
 };
 

@@ -1,5 +1,7 @@
 # Codex Evidence Pack
 
+[Browser workspace evidence](browser-evidence.md) traces a plain-language request from intake to a downloadable release package using the integrated workspace.
+
 [Follow-on sprint evidence](follow-up-evidence.md) shows a live release that carried the original acceptance contract forward through the modular integration interface.
 
 **Run mode** Live Codex  

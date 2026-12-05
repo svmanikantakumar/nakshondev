@@ -1,6 +1,6 @@
 {
   "name": "sprint-foundry",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -12,6 +12,7 @@
   "engines": { "node": ">=22" },
   "scripts": {
     "test": "node --test",
+    "start": "node web/start.mjs",
     "demo": "node src/cli.mjs demo",
     "evidence": "node src/evidence.mjs"
   }

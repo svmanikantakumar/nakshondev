@@ -1,6 +1,5 @@
-export function requireThat(condition, message) {
-  if (!condition) throw new Error(message);
-}
+export { requireThat } from './contracts.mjs';
+import { requireThat } from './contracts.mjs';
 
 const comparisons = new Map([
   ['lt', (left, right) => left < right],
