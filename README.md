@@ -40,3 +40,45 @@ Run `node src/evidence.mjs <run-directory>/evidence.json` to generate the judge-
 Use `examples/models-baseline.json` with the same brief to collect the single-model comparison. Pass the baseline run's `evidence.json` as a second argument to the report generator.
 
 The [Sprint Evidence skill](skills/sprint-evidence/SKILL.md) describes the reusable Codex workflow for generating and verifying the submission evidence.
+
+## Integrate with another platform
+
+Import `runSprint` from `sprint-foundry` in an ESM host. The core uses JavaScript data and promises, so it can run inside a web worker, service, or job without launching the CLI. The host supplies the agent invoker and artifact adapter. Node.js hosts can use `codexRunner` from `sprint-foundry/codex` and `createLocalArtifacts` from `sprint-foundry/local-artifacts`.
+
+| Interface | Host supplies |
+| --- | --- |
+| `invoke(role, context)` | The agent turn. Return `{ artifact, threadId?, usage? }`. |
+| `artifacts.initialize(brief)` | Allocate storage for this sprint. |
+| `artifacts.checkpoint(snapshot)` | Persist or publish a detached JSON-compatible evidence snapshot. Calls are serialized. |
+| `artifacts.verify(context)` | Stage a candidate, execute the supplied checks in order, and return `{ handle, releaseCommand, results }`. Each result has `actual` or `error`. |
+| `artifacts.promote(handle)` | Publish the verified candidate after every gate passes. |
+
+`runSprint({ brief, invoke, artifacts, configuration, previousAcceptance })` returns the terminal sprint report. A host can add queueing, progress displays, object storage, or release automation through these interfaces. Model configuration and previous acceptance examples are optional. The built-in delivery profile implements numeric decision services.
+
+For example, a Node.js worker can assemble the same adapters the CLI uses:
+
+```js
+import { runSprint } from 'sprint-foundry';
+import { codexRunner } from 'sprint-foundry/codex';
+import { createLocalArtifacts } from 'sprint-foundry/local-artifacts';
+
+export function deliver(brief, directory, configuration) {
+  return runSprint({
+    brief,
+    configuration,
+    mode: 'codex',
+    invoke: codexRunner(configuration),
+    artifacts: createLocalArtifacts(directory)
+  });
+}
+```
+
+The `configuration` object records the requested model and reasoning effort for each role. Pass the same settings to the actual agent adapter. An existing service can supply its own invoker and replace the artifact adapter without changing sprint gates.
+
+To start a follow-on sprint from a prior release, run:
+
+```sh
+node src/cli.mjs codex examples/brief-follow-up.json examples/models.json --previous <prior-run>/release/service.json
+```
+
+Prior acceptance examples are reused as compatibility checks, included in packaged verification, and carried into the new release. The CLI accepts release files from earlier versions that store acceptance examples under `brief.acceptance`.

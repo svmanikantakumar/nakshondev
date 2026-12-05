@@ -1,5 +1,7 @@
 # Codex Evidence Pack
 
+[Follow-on sprint evidence](follow-up-evidence.md) shows a live release that carried the original acceptance contract forward through the modular integration interface.
+
 **Run mode** Live Codex  
 **Outcome** released  
 **Run window (UTC)** 2026-12-05T09:06:25.122Z to 2026-12-05T09:06:52.580Z

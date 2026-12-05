@@ -1,8 +1,14 @@
 {
   "name": "sprint-foundry",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./codex": "./src/codex.mjs",
+    "./local": "./src/sprint.mjs",
+    "./local-artifacts": "./src/release.mjs"
+  },
   "engines": { "node": ">=22" },
   "scripts": {
     "test": "node --test",

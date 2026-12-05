@@ -9,7 +9,7 @@ export const roles = {
   },
   testDeveloper: {
     stage: 'Executable test development', effort: 'medium',
-    instruction: 'Return {"cases":[{"input":{"inputName":0},"expected":"outcome"}]}. Provide at least two cases. Compare input values against every brief.acceptance entry and every case you are returning. Each input combination must be new. Derive expectations from the brief and cover edge cases.'
+    instruction: 'Return {"cases":[{"input":{"inputName":0},"expected":"outcome"}]}. Provide at least two cases. Compare inputs against brief.acceptance, retainedAcceptance, and every case you are returning. Each input combination must be new. Derive expectations from the brief and cover edge cases.'
   },
   acceptanceTester: {
     stage: 'Acceptance testing', effort: 'medium',

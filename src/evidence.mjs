@@ -40,8 +40,10 @@ try {
   const lines = [
     '# Codex Evidence Pack',
     '',
-    `**Run mode** ${live ? 'Live Codex' : 'Fixture simulation'}  `,
-    `**Outcome** ${cell(report.status)}  `,
+    `**Run mode** ${live ? 'Live Codex' : report.mode === 'fixture' ? 'Fixture simulation' : cell(report.mode)}`,
+    '',
+    `**Outcome** ${cell(report.status)}`,
+    '',
     `**Run window (UTC)** ${cell(report.startedAt)} to ${cell(report.finishedAt)}`,
     '',
     '## Lifecycle and model decisions',
@@ -100,7 +102,7 @@ try {
         ? ['- **Independent correction turn** sends an artifact validation error back to its assigned role.']
         : []),
       '- **Repository instructions** document the platform’s own engineering workflow in `AGENTS.md`.'
-    ] : ['- Fixture mode exercises the workflow with scripted responses. Live feature evidence requires a Codex run.']),
+    ] : ['- This run does not supply live Codex feature evidence.']),
     '',
     '## Planned competition evidence',
     '',

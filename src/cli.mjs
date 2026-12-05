@@ -1,6 +1,7 @@
 import { mkdir, readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
+import { parseArgs } from 'node:util';
 import { codexRunner } from './codex.mjs';
 import { requireThat } from './decision.mjs';
 import { roles } from './roles.mjs';
@@ -38,11 +39,19 @@ const demoRunner = async (role, { attempt, checks }) => {
 const readJson = async path => JSON.parse(await readFile(path, 'utf8'));
 
 try {
-  const [mode, briefPath, configPath, outputPath] = process.argv.slice(2);
-  requireThat((mode === 'demo' && !briefPath) || (mode === 'codex' && briefPath && configPath),
-    'Usage: node src/cli.mjs demo | codex <brief.json> <models.json> [new-output-directory]');
+  const { positionals, values } = parseArgs({
+    allowPositionals: true, options: { previous: { type: 'string' } }
+  });
+  const [mode, briefPath, configPath, outputPath] = positionals;
+  requireThat((mode === 'demo' && positionals.length === 1 && !values.previous)
+    || (mode === 'codex' && briefPath && configPath && positionals.length <= 4),
+    'Usage: node src/cli.mjs demo | codex <brief.json> <models.json> [new-output-directory] [--previous <service.json>]');
   const isDemo = mode === 'demo';
   const brief = await readJson(isDemo ? new URL('../examples/brief.json', import.meta.url) : briefPath);
+  const previous = values.previous ? await readJson(values.previous) : null;
+  const previousAcceptance = previous?.acceptance ?? previous?.brief?.acceptance;
+  requireThat(!values.previous || Array.isArray(previousAcceptance),
+    'Previous service must contain a published acceptance contract.');
   const profile = isDemo ? {} : await readJson(configPath);
   const configuration = Object.fromEntries(Object.entries(roles).map(([role, definition]) => {
     if (isDemo) return [role, {}];
@@ -57,7 +66,7 @@ try {
   if (!outputPath) await mkdir(runsRoot, { recursive: true });
   const directory = resolve(outputPath ?? resolve(runsRoot, `${mode}-${randomUUID()}`));
   const report = await runSprint({
-    brief, directory, configuration, mode: isDemo ? 'fixture' : 'codex',
+    brief, directory, previousAcceptance, configuration, mode: isDemo ? 'fixture' : 'codex',
     invoke: isDemo ? demoRunner : codexRunner(configuration)
   });
   for (const iteration of report.iterations) {

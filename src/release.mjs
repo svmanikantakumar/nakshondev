@@ -1,36 +1,50 @@
 import { execFile } from 'node:child_process';
-import { copyFile, mkdir, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, rename, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 
 const execute = promisify(execFile);
-export const releaseCommand = 'node run.mjs input.json';
+const releaseCommand = 'node run.mjs input.json';
 
-export async function verifyPackage({ directory, attempt, brief, candidate, checks }) {
+const save = (directory, name, value) =>
+  writeFile(join(directory, name), JSON.stringify(value, null, 2) + '\n');
+
+export function createLocalArtifacts(directory) {
+  return {
+    async initialize(brief) {
+      await mkdir(directory);
+      await save(directory, 'brief.json', brief);
+    },
+    checkpoint: snapshot => save(directory, 'evidence.json', snapshot),
+    verify: context => verifyPackage({ ...context, directory }),
+    promote: handle => rename(handle, join(directory, 'release'))
+  };
+}
+
+async function verifyPackage({ directory, attempt, brief, candidate, checks, acceptance }) {
   const staged = resolve(directory, `candidate-${attempt}`);
   await mkdir(staged);
-  await writeFile(join(staged, 'service.json'), JSON.stringify({ brief, candidate }, null, 2) + '\n');
-  await writeFile(join(staged, 'input.json'), JSON.stringify(brief.acceptance[0].input, null, 2) + '\n');
+  await save(staged, 'service.json', { brief, candidate, acceptance });
+  await save(staged, 'input.json', brief.acceptance[0].input);
   await writeFile(join(staged, 'README.txt'), `Requires Node.js 22 or newer. Run ${releaseCommand}.\n`);
   for (const file of ['decision.mjs', 'run.mjs']) {
     await copyFile(new URL(file, import.meta.url), join(staged, file));
   }
 
-  const verification = [];
+  const results = [];
   const scratch = resolve(directory, 'verification-input.json');
   for (const [index, check] of checks.entries()) {
     const inputFile = index === 0 ? 'input.json' : scratch;
     if (index > 0) await writeFile(scratch, JSON.stringify(check.input));
-    const entry = { suite: check.suite, input: check.input, expected: check.expected };
     try {
       const { stdout } = await execute(process.execPath, ['run.mjs', inputFile], {
         cwd: staged, timeout: 10_000, windowsHide: true
       });
       const actual = JSON.parse(stdout).result;
-      verification.push({ ...entry, actual, passed: actual === check.expected });
+      results.push({ actual });
     } catch (error) {
-      verification.push({ ...entry, passed: false, error: error.message });
+      results.push({ error: error.message });
     }
   }
-  return { staged, verification };
+  return { handle: staged, results, releaseCommand };
 }

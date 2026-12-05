@@ -1,0 +1,10 @@
+{
+  "name": "Stock reorder decision",
+  "goal": "Return audit for negative stock. Otherwise return reorder when stock is below the minimum and hold when stock is at or above it. Keep the previous published acceptance behavior.",
+  "inputs": ["stock", "minimum"],
+  "outcomes": ["audit", "reorder", "hold"],
+  "acceptance": [
+    { "input": { "stock": -1, "minimum": 5 }, "expected": "audit" },
+    { "input": { "stock": 0, "minimum": 0 }, "expected": "hold" }
+  ]
+}
