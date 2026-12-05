@@ -23,6 +23,11 @@ test('a passing fixture release follows a failed gate and executes independently
       join(directory, 'release', 'run.mjs'), 'examples/input.json'
     ], { encoding: 'utf8' });
     assert.deepEqual(JSON.parse(result), { result: 'reorder' });
+    const evidence = execFileSync(process.execPath, [
+      'src/evidence.mjs', join(directory, 'evidence.json')
+    ], { encoding: 'utf8' });
+    assert.match(evidence, /Fixture simulation/);
+    assert.match(evidence, /Attempt 2 passed 5\/5 executable checks and received 3\/3 tester approvals/);
   } finally {
     await rm(directory, { recursive: true });
   }

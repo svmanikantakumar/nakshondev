@@ -4,5 +4,9 @@
   "private": true,
   "type": "module",
   "engines": { "node": ">=22" },
-  "scripts": { "test": "node --test", "demo": "node src/cli.mjs demo" }
+  "scripts": {
+    "test": "node --test",
+    "demo": "node src/cli.mjs demo",
+    "evidence": "node src/evidence.mjs"
+  }
 }

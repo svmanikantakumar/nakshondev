@@ -30,3 +30,5 @@ The product owner supplies the brief and acceptance examples. All executable che
 ## Competition evidence
 
 Each run writes an `evidence.json` file with the mode, role names, stage outputs, timestamps, requested models and reasoning levels, CLI-reported usage where available, test outcomes, tester decisions, and retrospective metrics. Fixture mode demonstrates the workflow. Run Codex mode to substantiate actual role and model usage for the competition. Review the evidence before publishing it, since the JSON can include project inputs and findings.
+
+Run `node src/evidence.mjs <run-directory>/evidence.json` to generate the judge-facing Markdown report. The report omits project inputs, raw findings, and session identifiers. It lists completed stage runs, model and effort choices, gate results, and features planned for the final submission.
