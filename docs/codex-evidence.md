@@ -1,5 +1,13 @@
 # Codex Evidence Pack
 
+## v0.6.0 prerelease verification
+
+- The browser fixture accepted a description and confirmed intake, recovered from a failed first attempt, and released after five acceptance and regression cases passed in both the executable and packaged checks. It generated one epic, one feature, one story, two tasks, and five test cases. [Runnable fixture release](https://github.com/svmanikantakumar/nakshondev/releases/tag/v0.6.0)
+- The suite exercised local agent handoffs, packaged browser HTTP actions, the MCP bridge, IDE configuration, Azure DevOps publication with simulated responses, and gateway gates including interrupted-operation recovery. The release commit passed CI on Windows and Linux. [GitHub Actions](https://github.com/svmanikantakumar/nakshondev/actions/runs/47558673530)
+- For this milestone, the fixture and simulated provider responses substantiate workflow behavior. The live Codex runs below substantiate model and reasoning-effort use. A live Azure DevOps and cloud staging run is pending.
+
+## Live Codex evidence
+
 [MCP and HTTP integrations](integrations.md) share the same release workflow. An official MCP SDK client submitted a live Codex task, followed its second attempt through 9/9 executable and 9/9 packaged checks, and received the release and evidence download links after all three approvals.
 
 [Custom JavaScript delivery evidence](javascript-evidence.md) records a live dependency scheduler generated from a browser description and verified in a standalone WebAssembly-backed package.
