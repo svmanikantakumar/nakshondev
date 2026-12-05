@@ -25,7 +25,7 @@ Each role gets a separate non-interactive Codex session in a temporary read-only
 | Tester 2 | Review regression coverage and boundary behavior |
 | Tester 3 | Verify release readiness |
 
-The product owner supplies the brief and acceptance examples. All executable checks and all three tester approvals are required for release. Gate failures feed the next iteration, up to three attempts. The independently developed test suite stays fixed across those attempts. A role gets one correction attempt after its proposal fails validation. Provider errors stop the sprint and are recorded. A release is written locally.
+The product owner supplies the brief and acceptance examples. All executable checks and all three tester approvals are required for release. Gate failures feed the next iteration, up to three attempts. The independently developed test suite stays fixed across those attempts. A role gets one retry after its proposal fails validation or its turn times out. Other provider errors stop the sprint and are recorded. A release is written locally.
 
 ## Competition evidence
 

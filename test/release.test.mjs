@@ -50,3 +50,26 @@ test('a runner failure records the failed stage and leaves no release', async ()
     await rm(root, { recursive: true });
   }
 });
+
+test('a transient failure retries the same role with recorded correction context', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'sprint-foundry-test-'));
+  const directory = join(root, 'run');
+  const brief = JSON.parse(await readFile('examples/brief.json', 'utf8'));
+  try {
+    const report = await runSprint({
+      brief, directory, mode: 'fixture', configuration: {},
+      invoke: async (role, context) => {
+        if (role === 'testDeveloper') throw new Error('stop after architecture');
+        if (!context.correction) throw Object.assign(new Error('turn timed out'), { retryable: true });
+        assert.equal(context.correction, 'turn timed out');
+        return { artifact: { story: 'Deliver a rule', design: 'Compare values',
+          tasks: ['Implement decision', 'Cover boundaries'], risks: [] } };
+      }
+    });
+    assert.deepEqual(report.stages.map(stage => [stage.role, stage.proposal, stage.status]), [
+      ['architect', 1, 'failed'], ['architect', 2, 'completed'], ['testDeveloper', 1, 'failed']
+    ]);
+  } finally {
+    await rm(root, { recursive: true });
+  }
+});

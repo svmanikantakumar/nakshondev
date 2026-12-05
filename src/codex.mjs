@@ -26,12 +26,20 @@ export function codexRunner(configuration) {
           '--ask-for-approval', 'never', 'exec', '--ignore-user-config', '--ephemeral',
           '--skip-git-repo-check', '--sandbox', 'read-only', '--json',
           '--model', model, '-c', `model_reasoning_effort=${JSON.stringify(effort)}`, '-'
-        ], { cwd, windowsHide: true, signal: AbortSignal.timeout(300_000) });
+        ], { cwd, windowsHide: true, signal: AbortSignal.timeout(90_000) });
         let stdout = '';
         let stderr = '';
         child.stdout.setEncoding('utf8').on('data', chunk => { stdout += chunk; });
         child.stderr.setEncoding('utf8').on('data', chunk => { stderr += chunk; });
-        child.on('error', reject);
+        child.on('error', error => {
+          if (error.name === 'AbortError') {
+            const timeout = new Error(`Codex did not finish the ${role} turn within 90 seconds.`);
+            timeout.retryable = true;
+            reject(timeout);
+          } else {
+            reject(error);
+          }
+        });
         child.stdin.on('error', reject);
         child.on('close', code => {
           if (code === 0) resolve(stdout);
@@ -52,7 +60,11 @@ export function codexRunner(configuration) {
         usage: events.findLast(event => event.type === 'turn.completed')?.usage
       };
     } finally {
-      await rm(cwd, { recursive: true, force: true });
+      try {
+        await rm(cwd, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 });
+      } catch (error) {
+        console.warn(`Temporary Codex directory could not be removed: ${error.message}`);
+      }
     }
   };
 }

@@ -59,6 +59,8 @@ export async function runSprint({ brief, directory, invoke, configuration, mode,
       startedAt: new Date().toISOString()
     };
     report.stages.push(stage);
+    stage.status = 'running';
+    await save(directory, 'evidence.json', report);
     try {
       const result = await invoke(role, context);
       stage.threadId = result.threadId;
@@ -76,6 +78,7 @@ export async function runSprint({ brief, directory, invoke, configuration, mode,
     } catch (error) {
       stage.status = 'failed';
       stage.error = error.message;
+      if (error.retryable) return { valid: false, error: error.message };
       throw error;
     } finally {
       stage.finishedAt = new Date().toISOString();
