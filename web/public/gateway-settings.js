@@ -56,9 +56,10 @@ function select(target) {
   fields.ref.value = target?.repository.ref ?? 'main';
   fields.deploymentProvider.value = target?.deployment?.provider ?? '';
   fields.environment.value = target?.deployment?.environment ?? '';
-  fields.url.value = target?.gateway.url ?? '';
-  fields.tokenEnv.value = target?.gateway.tokenEnv ?? '';
-  element('gateway-editor-title').textContent = target ? 'Edit delivery target' : 'New delivery target';
+  fields.url.value = target?.gateway?.url ?? '';
+  fields.tokenEnv.value = target?.gateway?.tokenEnv ?? '';
+  element('gateway-editor-title').textContent = editable ? target ? 'Edit delivery target' : 'New delivery target' : 'Delivery target details';
+  form.querySelector('.gateway-credential').hidden = !editable;
   deploymentFields();
   controls();
 }

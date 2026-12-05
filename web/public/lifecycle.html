@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Delivery lifecycle | Sprint Foundry</title>
   <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/session.js"></script>
   <script type="module" src="/lifecycle.js"></script>
 </head>
 <body>
@@ -21,11 +22,17 @@
       </nav>
     </div>
   </header>
-  <main class="shell" id="main">
+  <main class="shell workspace-page" id="main">
     <h1>Delivery lifecycle</h1>
-    <p>Repository delivery starts after confirmed intake. A stage advances after its required checks pass and its reviewers approve.</p>
-    <p id="stage-catalog-status" role="status"></p>
-    <ol class="lifecycle-catalog" id="stage-catalog"></ol>
+    <div class="lifecycle-toolbar" id="lifecycle-toolbar" hidden>
+      <label for="delivery-run">Delivery run</label>
+      <select id="delivery-run"></select>
+      <a id="open-run">Open run</a>
+      <a id="open-backlog" hidden>Open backlog</a>
+    </div>
+    <p id="lifecycle-status" role="status">Loading delivery runs…</p>
+    <a id="start-delivery" href="/" hidden>Start a delivery</a>
+    <article id="lifecycle-view" hidden></article>
   </main>
 </body>
 </html>

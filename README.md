@@ -10,7 +10,9 @@ Every browser, HTTP, or MCP submission needs confirmed architecture intake. Sele
 
 See [the enterprise delivery architecture](docs/enterprise-architecture.md) for stage ownership, evidence, platform boundaries, and production rollout criteria.
 
-Open **Lifecycle** to review the checks and approvals for repository delivery. A run creates its own epic, features, stories, tasks, and test cases. Open **Portfolio** from the run to review or revise those records. Azure DevOps publishing can run automatically when configured. [Portfolio and quality](docs/portfolio.md)
+Open **Lifecycle** from a run to follow live stages, approvals, verification, and release lineage. A run creates its own epic, features, stories, tasks, and test cases. Open **Portfolio** from the run to review or revise those records. Azure DevOps publishing can run automatically when configured. [Portfolio and quality](docs/portfolio.md)
+
+Use **team mode** for authenticated workspaces with tenant-isolated activity and owner, member, and viewer roles. [Team workspace setup](docs/team-workspaces.md)
 
 **Max workers** controls concurrent turns for a job. Set the shared capacity and number of concurrent jobs with `node web/start.mjs --capacity 12 --parallel-jobs 3`. An intake plan can deliver up to four independent projects in one job. The built-in profiles cover numeric decisions, text pipelines, custom JavaScript over JSON data, and local browser apps with interactive forms. Requests that need capabilities outside the enabled profiles receive an explanation in the run.
 

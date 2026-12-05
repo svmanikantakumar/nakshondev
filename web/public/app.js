@@ -32,6 +32,7 @@ let listSignature;
 let detailSignature;
 let announcedStatus;
 let engineMode;
+let repositoryRequired = false;
 let intakeReview;
 let refreshVersion = 0;
 const deliveryTargets = new Map();
@@ -70,7 +71,7 @@ function updateTargetHint() {
 function matchTargets() {
   if (!form) return;
   const { hosting, provider, environment, scale, testing } = readIntake(form);
-  const required = hosting === 'cloud' || ['enterprise', 'unlimited'].includes(scale) || testing !== 'native';
+  const required = repositoryRequired || hosting === 'cloud' || ['enterprise', 'unlimited'].includes(scale) || testing !== 'native';
   for (const option of target.options) {
     if (!option.value) {
       option.disabled = required;
@@ -361,6 +362,9 @@ function renderDetail(job) {
     for (const failure of backlog.failures ?? []) section.append(node('p', 'detail-error', failure.message));
     body.append(section);
   }
+  const lifecycle = node('a', '', 'Open lifecycle evidence');
+  lifecycle.href = `/lifecycle?id=${encodeURIComponent(job.id)}`;
+  body.append(lifecycle);
   if (stages.length) body.append(renderStages(stages));
   else if (!terminal.has(job.status)) {
     const section = node('section', 'detail-section');
@@ -417,9 +421,11 @@ function updateWorkers() {
 
 async function configure() {
   try {
-    const { mode, maxWorkers, defaultWorkers, sampleDescription } = await request('/api/config');
+    const { mode, maxWorkers, defaultWorkers, sampleDescription, repositoryRequired: required } = await request('/api/config');
     if (typeof sampleDescription === 'string') exampleDescription = sampleDescription;
     engineMode = mode;
+    repositoryRequired = Boolean(required);
+    matchTargets();
     if (workers) {
       const priorDefault = workers.defaultValue;
       if (Number.isInteger(maxWorkers) && maxWorkers >= 1) workers.max = maxWorkers;
@@ -462,6 +468,7 @@ form?.addEventListener('input', event => {
 });
 
 form?.addEventListener('submit', async event => {
+  if (event.defaultPrevented) return;
   event.preventDefault();
   const text = description.value.trim();
   if (!text) {

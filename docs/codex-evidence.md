@@ -1,5 +1,10 @@
 # Codex Evidence Pack
 
+## v0.7.0 lifecycle and tenant verification
+
+- Two browser identities signed into separate fixture tenants on one platform process. The first submitted a delivery and inspected its lifecycle, including the first failed attempt, the second attempt's five passing executable and packaged checks, and all three reviewer verdicts. The second tenant could not see that run.
+- The HTTP suite verified the same isolation for run IDs, lifecycle evidence, portfolio records, targets, and artifact downloads. It also verified the viewer's write restrictions and sign-out. Gateway fixtures verified pending approvals and downstream stage blocking. The earlier live Codex runs below provide the model and effort evidence.
+
 ## v0.6.0 prerelease verification
 
 - The browser fixture accepted a description and confirmed intake, recovered from a failed first attempt, and released after five acceptance and regression cases passed in both the executable and packaged checks. It generated one epic, one feature, one story, two tasks, and five test cases. [Runnable fixture release](https://github.com/svmanikantakumar/nakshondev/releases/tag/v0.6.0)

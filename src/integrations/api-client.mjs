@@ -1,6 +1,6 @@
 const jobId = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/u;
 
-export function createApiClient(base = 'http://127.0.0.1:4173') {
+export function createApiClient(base = 'http://127.0.0.1:4173', { token } = {}) {
   const origin = new URL(base);
   if (origin.protocol !== 'http:' || !['127.0.0.1', 'localhost', '[::1]'].includes(origin.hostname)
     || origin.username || origin.password || origin.pathname !== '/' || origin.search || origin.hash) {
@@ -9,7 +9,8 @@ export function createApiClient(base = 'http://127.0.0.1:4173') {
 
   async function request(path, options) {
     const response = await fetch(new URL(path, origin), {
-      ...options, redirect: 'error', signal: AbortSignal.timeout(10_000)
+      ...options, headers: { ...options?.headers, ...(token && { Authorization: `Bearer ${token}` }) },
+      redirect: 'error', signal: AbortSignal.timeout(10_000)
     });
     const body = await response.json();
     if (!response.ok) throw new Error(body.error ?? `Sprint Foundry returned HTTP ${response.status}.`);

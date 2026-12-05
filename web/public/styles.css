@@ -41,11 +41,26 @@
 .lifecycle-catalog { display: grid; gap: 1rem; padding-left: 1.65rem; }
 .lifecycle-stage { padding: 1rem 1.25rem; }
 .lifecycle-stage::marker { color: var(--green); font-weight: 700; }
-.lifecycle-stage h2 { margin: 0 0 .6rem; }
-.lifecycle-stage h3 { margin: .15rem 0; font-size: 1rem; }
+.lifecycle-stage h3, .lifecycle-gates h4 { margin: .15rem 0; font-size: 1rem; }
+.lifecycle-toolbar, .lifecycle-stage-heading, .team-session { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem; }
+.lifecycle-toolbar[hidden] { display: none; }
+.lifecycle-toolbar select { min-width: 0; width: min(100%, 24rem); padding: .55rem; border: 1px solid var(--line); border-radius: 7px; }
+.lifecycle-stage-heading { justify-content: space-between; }
+.lifecycle-overview { margin: 1.5rem 0 .7rem; }
+.lifecycle-overview h2 { margin: 0; overflow-wrap: anywhere; }
+.lifecycle-stage details { margin-top: .6rem; }
+.lifecycle-stage p, .lifecycle-stage dd { overflow-wrap: anywhere; }
+.lifecycle-stage + .lifecycle-stage:not(li) { margin-top: 1rem; }
 .lifecycle-gates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 .lifecycle-gates ul, .stage-evidence ul { margin: .3rem 0; padding-left: 1.25rem; }
+.lifecycle-stage li .status { margin-left: .5rem; }
+.lifecycle-stage li small { display: block; color: var(--muted); overflow-wrap: anywhere; }
 .stage-evidence summary { cursor: pointer; color: var(--green); }
+.team-session { margin-left: auto; }
+.signin-page { display: grid; place-items: center; min-height: 90vh; }
+.signin-card { width: min(100%, 28rem); padding: 1.5rem; }
+.signin-card form { display: grid; gap: .6rem; }
+.signin-card input { min-width: 0; padding: .55rem; border: 1px solid var(--line); border-radius: 7px; }
 @media (max-width: 550px) { .lifecycle-gates { grid-template-columns: 1fr; } }
 .workspace-page .task-card { max-width: 52rem; }
 
@@ -378,13 +393,13 @@ textarea:focus { border-color: #4e8855; background: var(--card); }
   font: 650 .64rem var(--mono);
 }
 .status::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
-.status[data-state="planning"], .status[data-state="running"], .status[data-state="verifying"] {
+.status[data-state="planning"], .status[data-state="running"], .status[data-state="verifying"], .status[data-state="awaiting-approval"] {
   color: #674d13; background: #fbf0cf; border-color: #e8d9aa;
 }
-.status[data-state="released"], .status[data-state="completed"], .status[data-state="passed"] {
+.status[data-state="released"], .status[data-state="completed"], .status[data-state="passed"], .status[data-state="approved"] {
   color: #255c34; background: #e6f4dc; border-color: #d0e8c5;
 }
-.status[data-state="failed"], .status[data-state="blocked"], .status[data-state="invalid"] {
+.status[data-state="failed"], .status[data-state="blocked"], .status[data-state="invalid"], .status[data-state="rejected"], .status[data-state="interrupted"] {
   color: #922f25; background: #fae9e4; border-color: #efd0c7;
 }
 .empty {

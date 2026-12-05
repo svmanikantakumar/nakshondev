@@ -51,4 +51,4 @@ const { id } = await api.submit('Build a dependency scheduler for JSON job lists
 console.log(await api.get(id));
 ```
 
-The current server listens on loopback for single-host use. MCP and HTTP clients connect from the same host as the backend. Hosted and multi-user authentication are outside this version.
+The server listens on loopback. Personal clients connect from the same host. In team mode, send a member key in `Authorization: Bearer <access-key>` or set `SPRINT_FOUNDRY_API_TOKEN` for a same-host MCP client. The browser supports a configured HTTPS reverse proxy for remote access. [Team workspace setup](team-workspaces.md)

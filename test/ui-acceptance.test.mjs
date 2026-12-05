@@ -146,5 +146,10 @@ test('a blocked sprint retains its release-verification finding and exposes no d
   assert.equal(job.error, 'The packaged acceptance check failed.');
   assert.equal(job.report.stages[0].status, 'failed');
   assert.deepEqual(job.artifacts, []);
+  const lifecycle = await (await fetch(`${base}/api/jobs/${id}/lifecycle`)).json();
+  assert.equal(lifecycle.mode, 'fixture');
+  assert.equal(lifecycle.status, 'blocked');
+  assert.equal(lifecycle.stages[0].status, 'failed');
+  assert.equal(lifecycle.error, job.error);
   assert.equal((await fetch(`${base}/api/jobs/${id}/artifacts/0`)).status, 404);
 });

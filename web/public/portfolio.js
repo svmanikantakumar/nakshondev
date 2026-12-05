@@ -30,6 +30,8 @@ const syncNames = {
 
 let items = new Map();
 let azureDevOps = false;
+let canEdit = true;
+let canPublish = true;
 let editingId;
 let dirty = false;
 let loading = true;
@@ -191,13 +193,14 @@ function renderSteps() {
 }
 
 function renderActions() {
-  fields.disabled = loading || busy || Boolean(runId && !editingId);
-  create.disabled = loading || busy;
-  create.hidden = Boolean(runId);
+  fields.disabled = loading || busy || !canEdit || Boolean(runId && !editingId);
+  create.disabled = loading || busy || !canEdit;
+  create.hidden = Boolean(runId) || !canEdit;
   const item = items.get(editingId);
   const parent = items.get(item?.parentId);
   let hint = '';
-  if (!azureDevOps) hint = 'Configure Azure DevOps before publishing work items.';
+  if (!canPublish) hint = canEdit ? 'A workspace owner can publish work items.' : 'You have read-only access.';
+  else if (!azureDevOps) hint = 'Configure Azure DevOps before publishing work items.';
   else if (!item) hint = 'Save the work item before publishing.';
   else if (dirty) hint = 'Save your changes before publishing.';
   else if (item.syncStatus === 'review-required') hint = 'Review the previous Azure DevOps create attempt before retrying.';
@@ -260,6 +263,8 @@ async function refresh() {
   if (!Array.isArray(data.items)) throw new Error('The portfolio returned an unreadable work item list.');
   items = new Map(data.items.map(item => [item.id, item]));
   azureDevOps = data.azureDevOps === true;
+  canEdit = data.canEdit !== false;
+  canPublish = data.canPublish !== false;
   byId('ado-connection').textContent = azureDevOps ? 'Azure DevOps configured' : 'Azure DevOps not configured';
 }
 

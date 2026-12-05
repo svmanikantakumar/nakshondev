@@ -5,6 +5,8 @@ import { extname } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { validateIntake } from '../src/core/intake.mjs';
 import { deliveryLifecycle } from '../src/delivery/delivery-lifecycle.mjs';
+import { lifecycleView } from '../src/delivery/lifecycle-view.mjs';
+import { createWorkerPool } from '../src/delivery/worker-pool.mjs';
 import { createJobStore } from './jobs.mjs';
 
 const publicRoot = new URL('./public/', import.meta.url);
@@ -14,6 +16,8 @@ const contentTypes = new Map([
   ['.ico', 'image/x-icon'], ['.png', 'image/png'], ['.svg', 'image/svg+xml']
 ]);
 const loopbackHost = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/iu;
+const pages = { '/': 'index.html', '/runs': 'runs.html', '/integrations': 'integrations.html',
+  '/portfolio': 'portfolio.html', '/lifecycle': 'lifecycle.html', '/signin': 'signin.html' };
 
 function json(response, status, payload) {
   response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -82,8 +86,6 @@ async function readJob(request, maxWorkers, findTarget) {
 }
 
 async function serveAsset(response, pathname, method) {
-  const pages = { '/': 'index.html', '/runs': 'runs.html', '/integrations': 'integrations.html',
-    '/portfolio': 'portfolio.html', '/lifecycle': 'lifecycle.html' };
   const filename = Object.hasOwn(pages, pathname) ? pages[pathname] : pathname.slice(1);
   const type = contentTypes.get(extname(filename));
   if (!type || !/^[a-z0-9][a-z0-9._-]*$/iu.test(filename)) return false;
@@ -100,23 +102,23 @@ async function serveAsset(response, pathname, method) {
 }
 
 export async function createJobServer({
-  runsRoot, runJob, parallelJobs = 1, maxWorkers = 6, mode = 'codex', sampleDescription, targets = [], settings, portfolio, ideBridges
+  runsRoot, runJob, parallelJobs = 1, maxWorkers = 6, mode = 'codex', sampleDescription,
+  targets = [], settings, portfolio, ideBridges, team
 }) {
-  if (typeof runJob !== 'function' || typeof runsRoot !== 'string' || !runsRoot.trim()
-    || !Number.isSafeInteger(parallelJobs) || parallelJobs < 1
+  if (!Number.isSafeInteger(parallelJobs) || parallelJobs < 1
     || !Number.isSafeInteger(maxWorkers) || maxWorkers < 1) {
     throw new Error('Job server needs a runner, a storage directory, and positive worker limits.');
   }
-  const store = await createJobStore({ runsRoot, runJob, parallelJobs });
-  const available = () => settings
-    ? settings.list().filter(target => target.credentialReady).map(({ id, label, repository, deployment }) =>
-      ({ id, label, repository, deployment }))
-    : targets;
-  const findTarget = id => {
-    if (!settings) return targets.find(target => target.id === id);
-    const target = settings.targets.get(id);
-    return target?.token ? { ...target.details, version: target.version } : undefined;
-  };
+  const definitions = team?.workspaces ?? new Map([['', { runsRoot, runJob, targets, settings, portfolio, ideBridges }]]);
+  const workspaces = new Map();
+  const schedule = createWorkerPool(parallelJobs);
+  for (const [id, workspace] of definitions) {
+    if (typeof workspace.runJob !== 'function' || typeof workspace.runsRoot !== 'string' || !workspace.runsRoot.trim()) {
+      throw new Error('A workspace needs a runner and storage directory.');
+    }
+    const store = await createJobStore({ runsRoot: workspace.runsRoot, runJob: workspace.runJob, parallelJobs, schedule });
+    workspaces.set(id, { ...workspace, store });
+  }
   return createServer(async (request, response) => {
     response.setHeader('Cache-Control', 'no-store');
     response.setHeader('X-Content-Type-Options', 'nosniff');
@@ -126,19 +128,43 @@ export async function createJobServer({
 
     try {
       const host = request.headers.host ?? '';
-      if (!loopbackHost.test(host)) return json(response, 403, { error: 'Connect to the local job server.' });
-      const { method } = request;
-      const { pathname } = new URL(request.url, `http://${host}`);
-      if (pathname === '/api/config' && method === 'GET') {
-        return json(response, 200, { mode, maxWorkers, defaultWorkers: Math.min(4, maxWorkers), sampleDescription });
+      if (team ? host !== team.auth.host : !loopbackHost.test(host)) {
+        return json(response, 403, { error: 'Connect using the configured workspace origin.' });
       }
-      if (pathname === '/api/targets' && method === 'GET') return json(response, 200, available());
+      const { method } = request;
+      const origin = team?.auth.origin ?? `http://${host}`;
+      const { pathname } = new URL(request.url, origin);
+      const teamRoute = await resolveWorkspaceAccess({ team, origin, pathname, method, request, response });
+      if (teamRoute.handled) return;
+      const member = teamRoute.member;
+      const scope = workspaces.get(member?.workspace.id ?? '');
+      if (!scope) return json(response, 403, { error: 'Workspace access is unavailable.' });
+      const { store, settings, portfolio, ideBridges } = scope;
+      const targets = scope.targets ?? [];
+      const available = settings
+        ? settings.list().filter(target => target.credentialReady) : targets;
+      const findTarget = id => {
+        if (!settings) return targets.find(target => target.id === id);
+        const target = settings.targets.get(id);
+        return target?.token ? { ...target.details, version: target.version } : undefined;
+      };
+      if (pathname === '/api/config' && method === 'GET') {
+        return json(response, 200, { mode, maxWorkers, defaultWorkers: Math.min(4, maxWorkers), sampleDescription,
+          repositoryRequired: Boolean(team && mode !== 'fixture') });
+      }
+      if (pathname === '/api/targets' && method === 'GET') {
+        return json(response, 200, available.map(({ id, label, repository, deployment }) => ({ id, label, repository, deployment })));
+      }
       if (pathname === '/api/delivery-stages' && method === 'GET') return json(response, 200, deliveryLifecycle);
+      const lifecycle = pathname.match(/^\/api\/jobs\/([\da-f-]+)\/lifecycle$/u);
+      if (lifecycle && method === 'GET') {
+        const job = store.get(lifecycle[1]);
+        return job ? json(response, 200, lifecycleView(job, mode)) : json(response, 404, { error: 'Task not found.' });
+      }
       if (pathname === '/api/ide-bridges' && method === 'GET') {
-        return json(response, 200, await ideBridges?.list(`http://${host}`) ?? []);
+        return json(response, 200, await ideBridges?.list(origin) ?? []);
       }
       if (ideBridges && pathname === '/api/ide-bridges' && method === 'POST') {
-        const origin = `http://${host}`;
         if (request.headers.origin !== origin) {
           return json(response, 403, { error: 'Connect editors from the local workspace.' });
         }
@@ -152,10 +178,11 @@ export async function createJobServer({
         }
       }
       if (pathname === '/api/portfolio' && method === 'GET') {
-        return json(response, 200, portfolio?.list() ?? { items: [], azureDevOps: false });
+        const data = portfolio?.list() ?? { items: [], azureDevOps: false };
+        return json(response, 200, member ? { ...data, canEdit: member.role !== 'viewer', canPublish: member.role === 'owner' } : data);
       }
       if (portfolio && pathname === '/api/portfolio' && method === 'POST') {
-        if (request.headers.origin !== `http://${host}`) {
+        if (!canWrite(request, origin, teamRoute)) {
           return json(response, 403, { error: 'Update the portfolio from the local workspace.' });
         }
         const input = await readJson(request);
@@ -163,17 +190,22 @@ export async function createJobServer({
         try {
           const { action, item, id } = input.body;
           if (action === 'save') return json(response, 200, await portfolio.save(item));
-          if (action === 'publish') return json(response, 200, await portfolio.publish(id));
+          if (action === 'publish') {
+            if (member && member.role !== 'owner') return json(response, 403, { error: 'Only workspace owners can publish items to Azure DevOps.' });
+            return json(response, 200, await portfolio.publish(id));
+          }
           return json(response, 400, { error: 'Choose a supported portfolio action.' });
         } catch (error) {
           return json(response, 400, { error: error.code ? 'Could not update the portfolio.' : error.message });
         }
       }
       if (pathname === '/api/integrations' && method === 'GET') {
-        return json(response, 200, { editable: Boolean(settings), targets: settings?.list() ?? [] });
+        return json(response, 200, { editable: Boolean(settings), targets: settings?.list() ?? available.map(target => ({
+          id: target.id, label: target.label, repository: target.repository, deployment: target.deployment, credentialReady: true
+        })) });
       }
       if (settings && pathname === '/api/integrations' && method === 'POST') {
-        if (request.headers.origin !== `http://${host}`) {
+        if (!canWrite(request, origin, teamRoute)) {
           return json(response, 403, { error: 'Save settings from the local workspace.' });
         }
         const input = await readJson(request);
@@ -193,13 +225,15 @@ export async function createJobServer({
       if (pathname === '/api/jobs') {
         if (method === 'GET') return json(response, 200, store.list());
         if (method === 'POST') {
-          const origin = request.headers.origin;
-          if (origin && origin !== `http://${host}`) {
+          if (team ? !canWrite(request, origin, teamRoute) : (request.headers.origin && request.headers.origin !== origin)) {
             return json(response, 403, { error: 'Submit from the local workspace.' });
           }
           const job = await readJob(request, maxWorkers, findTarget);
           if (job.error) return json(response, job.status, { error: job.error });
-          return json(response, 202, await store.add(job));
+          if (team && mode !== 'fixture' && !job.targetId) {
+            return json(response, 400, { error: 'Choose a repository target with an executor for this team workspace.' });
+          }
+          return json(response, 202, await store.add({ ...job, submittedBy: member?.id }));
         }
         response.setHeader('Allow', 'GET, POST');
         return json(response, 405, { error: 'Method not supported.' });
@@ -231,4 +265,51 @@ export async function createJobServer({
       else response.destroy();
     }
   });
+}
+
+function canWrite(request, origin, { member }) {
+  return member?.role !== 'viewer' && (request.headers.origin === origin
+    || Boolean(member && request.headers.authorization && !request.headers.origin));
+}
+
+async function resolveWorkspaceAccess({ team, origin, pathname, method, request, response }) {
+  if (!team) {
+    if (pathname !== '/api/session') return {};
+    json(response, 200, { mode: 'personal' });
+    return { handled: true };
+  }
+  const { auth } = team;
+  if (pathname === '/api/session' && method === 'POST') {
+    if (request.headers.origin !== origin) {
+      json(response, 403, { error: 'Sign in from the workspace origin.' });
+      return { handled: true };
+    }
+    const input = await readJson(request);
+    if (input.error) json(response, input.status, { error: input.error });
+    else if (input.body.action === 'sign-out') {
+      response.setHeader('Set-Cookie', auth.signOut(request));
+      json(response, 200, { signedOut: true });
+    } else {
+      const session = input.body.action === 'sign-in' ? auth.signIn(request, input.body.key) : undefined;
+      if (!session) json(response, 401, { error: 'The access key is invalid.' });
+      else {
+        response.setHeader('Set-Cookie', session.cookie);
+        json(response, 200, { mode: 'team', ...session.member });
+      }
+    }
+    return { handled: true };
+  }
+  const member = auth.authenticate(request);
+  if (member && pathname === '/api/session' && method === 'GET') {
+    json(response, 200, { mode: 'team', ...member });
+    return { handled: true };
+  }
+  if (member) return { member };
+  if ((method === 'GET' || method === 'HEAD') && !pathname.startsWith('/api/')) {
+    if (Object.hasOwn(pages, pathname) && pathname !== '/signin') {
+      response.writeHead(302, { Location: '/signin' });
+      response.end();
+    } else if (!await serveAsset(response, pathname, method)) json(response, 404, { error: 'Page not found.' });
+  } else json(response, 401, { error: 'Sign in to access the workspace.' });
+  return { handled: true };
 }

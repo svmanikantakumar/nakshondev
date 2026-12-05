@@ -28,6 +28,8 @@ Open [the demo workspace](http://127.0.0.1:4173), select **Use an example**, con
 
 The package export names stay stable. Embed the sprint coordinator using the package root and inject agent invocation and artifact handling. Add behavior through a profile when the coordinator's lifecycle already fits. Add Git, provider CI, or deployment support through the documented gateway. [Integration guide](integrations.md) and [Gateway contract](repository-delivery.md)
 
+Test the authenticated path with the [two-tenant fixture](team-workspaces.md). Its API acceptance test covers cross-tenant visibility, download access, viewer permissions, and sign-out.
+
 ## Verify and publish a release
 
 1. Run `npm test`, `npm run demo`, and `git diff --check` from the repository root. GitHub Actions runs the suite and fixture on Windows and Linux.

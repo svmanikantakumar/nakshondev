@@ -67,12 +67,13 @@ async function executeStage(target, context, { request, pause, maxPolls, previou
     if (initial.status !== 202) return initial.body;
     operation = initial.body?.operationId;
     requireThat(typeof operation === 'string' && idPattern.test(operation), 'Invalid gateway operation ID.');
-    await onOperation(operation);
+    await onOperation(operation, initial.body.progress);
   }
   for (let count = 0; count < maxPolls; count++) {
     await pause(2000);
     const { status, body } = await call(`/operations/${operation}`);
     if (status !== 202) return body;
+    if (body?.progress) await onOperation(operation, body.progress);
   }
   throw new Error(`Gateway operation ${operation} is unresolved after the polling deadline. Check its remote status before retrying.`);
 }
@@ -155,10 +156,16 @@ export function createRepositoryRunner(targets, { request = fetch, pause = sleep
         const result = await executeStage(target, {
           jobId: id, stage: role, description, workers, intake, repository, deployment, ...state,
           gate: { subStages: stage.steps, approvals: stage.reviewers }
-        }, { request, pause, maxPolls, previousOperation: entry.operationId, async onOperation(operationId) {
+        }, { request, pause, maxPolls, previousOperation: entry.operationId, async onOperation(operationId, progress) {
           entry.operationId = operationId;
+          if (progress && typeof progress === 'object') {
+            recordStageGates(stage, progress, entry, { pending: true });
+            entry.waitingForApproval = entry.subStages.every(item => item.status === 'passed')
+              && entry.approvals.some(item => item.status === 'pending');
+          }
           await update({ status: 'running', report });
         } });
+        delete entry.waitingForApproval;
         recordStageGates(stage, result, entry);
         validateStage(role, result, state, intake);
         if (role === 'requirements') {
@@ -166,9 +173,15 @@ export function createRepositoryRunner(targets, { request = fetch, pause = sleep
           if (recordBacklog) report.backlog = await recordBacklog(id, backlog, { publish: true });
           state.backlog = backlog;
         }
+        if (role === 'verification') entry.verification = {
+          testsPassed: result.testsPassed, testsFailed: result.testsFailed,
+          plannedCases: state.backlog.filter(item => item.type === 'test-case').length,
+          peakUsers: intake?.peakUsers ? result.verifiedPeakUsers : undefined
+        };
         entry.evidence = result.evidence;
         entry.status = 'completed';
       } catch (failure) {
+        delete entry.waitingForApproval;
         error = failure.message;
         entry.status = 'failed';
         entry.error = error;

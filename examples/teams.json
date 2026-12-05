@@ -1,0 +1,20 @@
+{
+  "origin": "http://127.0.0.1:4173",
+  "tenants": [
+    {
+      "id": "product",
+      "name": "Product Studio",
+      "members": [
+        { "id": "maya", "role": "owner", "tokenEnv": "SPRINT_FOUNDRY_MEMBER_TOKEN_MAYA" },
+        { "id": "lee", "role": "viewer", "tokenEnv": "SPRINT_FOUNDRY_MEMBER_TOKEN_LEE" }
+      ]
+    },
+    {
+      "id": "research",
+      "name": "Research Lab",
+      "members": [
+        { "id": "ari", "role": "member", "tokenEnv": "SPRINT_FOUNDRY_MEMBER_TOKEN_ARI" }
+      ]
+    }
+  ]
+}

@@ -24,7 +24,9 @@ Repository labels include Azure DevOps, GitHub, and generic Git. Deployment labe
 
 The backend sends a bearer-authenticated `POST /stages` with the job ID, stage ID, description, confirmed `intake`, worker limit, target, accepted backlog, revision and artifact identifiers when available, and the required `gate.subStages` and `gate.approvals`. The gateway must reuse the result or pending operation for the same `Idempotency-Key`, which identifies the job and stage. Return HTTP 202 with `operationId` while checks or approvals are pending. `GET /operations/{operationId}` returns HTTP 202 until it has a terminal result. A restarted workspace resumes queued repository runs, skips saved completed stages, and polls a saved pending operation.
 
-A successful result includes `status: "succeeded"`, a short `evidence` reference, and both gate objects. For each requested sub-stage, supply `subStages[id] = { status: "passed", evidence }`. For each approval role, supply `approvals[role] = { decision: "approved", reviewer, evidence }`. These are gateway attestations. Open **Lifecycle** to see the required names and **Runs** to inspect the evidence for a specific stage.
+A successful result includes `status: "succeeded"`, a short `evidence` reference, and both gate objects. For each requested sub-stage, supply `subStages[id] = { status: "passed", evidence }`. For each approval role, supply `approvals[role] = { decision: "approved", reviewer, evidence }`. These are gateway attestations. Open **Lifecycle** from **Runs** to see the evidence and decisions for the selected run.
+
+A `202` response may include `progress` with partial `subStages` and `approvals` objects using the same fields. Lifecycle surfaces that progress on the selected delivery. Once it has passing evidence for every check, it shows **Awaiting approval** while any required approval is pending. An optional failed check or rejected approval can carry its evidence for review. Only a passing terminal result advances the workflow.
 
 | Stage ID | Required result beyond success and evidence |
 | --- | --- |

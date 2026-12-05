@@ -28,7 +28,7 @@ function publicJob(job) {
   };
 }
 
-export async function createJobStore({ runsRoot, runJob, parallelJobs }) {
+export async function createJobStore({ runsRoot, runJob, parallelJobs, schedule = work => work() }) {
   const root = resolve(runsRoot);
   const jobs = new Map();
   const queue = [];
@@ -120,7 +120,7 @@ export async function createJobStore({ runsRoot, runJob, parallelJobs }) {
     while (running < parallelJobs && queue.length > 0) {
       const job = queue.shift();
       running += 1;
-      void execute(job).finally(() => {
+      void schedule(() => execute(job)).finally(() => {
         running -= 1;
         startQueued();
       });
@@ -129,9 +129,9 @@ export async function createJobStore({ runsRoot, runJob, parallelJobs }) {
 
   startQueued();
   return {
-    async add({ description, workers, intake, targetId, targetVersion }) {
+    async add({ description, workers, intake, targetId, targetVersion, submittedBy }) {
       const now = new Date().toISOString();
-      const job = { id: randomUUID(), status: 'queued', description, workers, intake, targetId, targetVersion,
+      const job = { id: randomUUID(), status: 'queued', description, workers, intake, targetId, targetVersion, submittedBy,
         createdAt: now, updatedAt: now, artifacts: [] };
       await mkdir(jobRoot(job.id));
       await save(job);

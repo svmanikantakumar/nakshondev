@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { configureRepositoryTargets, createRepositoryRunner } from '../src/delivery/repository-delivery.mjs';
+import { lifecycleView } from '../src/delivery/lifecycle-view.mjs';
 
 const backlog = { title: 'Delivery', features: [{ title: 'Accounts', stories: [{ title: 'Search accounts',
   tasks: [{ title: 'Add account search' }], cases: [{ title: 'Search by name', steps: [
@@ -51,6 +52,7 @@ test('repository delivery gates deployment on verified immutable artifacts and h
   try {
     for (const fault of ['none', 'artifact', 'security', 'approval', 'load', 'case']) {
       const calls = [];
+      const observed = [];
       let verification;
       const run = createRepositoryRunner(targets, {
         pause: async () => {}, maxPolls: 1,
@@ -68,20 +70,23 @@ test('repository delivery gates deployment on verified immutable artifacts and h
               { decision: 'approved', reviewer: name, evidence: `approval-${name}` }]))
           };
           if (context.stage === 'verification') {
+            const progress = { subStages: { ...gate.subStages } };
             verification = { status: 'succeeded', evidence: 'ci-42', revision,
               artifact: fault === 'artifact' ? 'different' : artifact,
               testsPassed: 12, testsFailed: 0, verifiedPeakUsers: fault === 'load' ? 5 : 20,
               passedCaseKeys: fault === 'case' ? [] : ['epic/feature-1/story-1/test-case-1'], ...gate };
             if (fault === 'security') delete verification.subStages.security;
             if (fault === 'approval') delete verification.approvals.release;
-            return Response.json({ operationId: 'verify-job' }, { status: 202 });
+            return Response.json({ operationId: 'verify-job', progress }, { status: 202 });
           }
           return Response.json({ status: 'succeeded', evidence: context.stage, revision, artifact,
             backlog, deploymentId, environment: 'staging', healthy: true, ...gate });
         }
       });
       const result = await run({ id: 'job-1', targetId: 'staging', description: 'Deliver the feature',
-        workers: 4, intake: { peakUsers: 20 }, directory: join(root, fault), update: async () => {} });
+        workers: 4, intake: { peakUsers: 20 }, directory: join(root, fault), update: async ({ status, report }) => {
+          observed.push(lifecycleView({ status, report }));
+        } });
       assert.deepEqual(calls, ['requirements', 'technology-selection', 'architecture', 'ux-design',
         'implementation', 'integration', 'verification',
         ...(fault === 'none' ? ['production-readiness', 'deployment', 'post-deployment'] : [])]);
@@ -90,6 +95,10 @@ test('repository delivery gates deployment on verified immutable artifacts and h
       const stage = result.report.stages.find(stage => stage.role === 'verification');
       assert.equal(stage.operationId, 'verify-job');
       assert.equal(stage.subStages.length, 5);
+      assert.ok(observed.some(view => view.stages.some(entry => entry.role === 'verification'
+        && entry.status === 'awaiting-approval' && entry.approvals.every(review => review.status === 'pending'))));
+      if (fault === 'none') assert.deepEqual(stage.verification, { testsPassed: 12, testsFailed: 0, plannedCases: 1, peakUsers: 20 });
+      else assert.equal(lifecycleView(result).stages.find(entry => entry.role === 'production-readiness').status, 'not-run');
       assert.doesNotMatch(JSON.stringify(result), /test-secret/);
     }
   } finally {

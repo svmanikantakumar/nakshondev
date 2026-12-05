@@ -13,6 +13,8 @@ import { createPortfolio } from '../src/work-management/portfolio.mjs';
 import { createIdeBridges } from './ide-bridges.mjs';
 import { createAzureDevOps } from '../src/integrations/azure-devops.mjs';
 import { createDeliveryBacklog } from '../src/work-management/delivery-backlog.mjs';
+import { createTeamAuth } from './team-auth.mjs';
+import { createTeamWorkspaces } from './team-workspaces.mjs';
 
 try {
   const { values } = parseArgs({
@@ -22,6 +24,7 @@ try {
       models: { type: 'string', default: 'examples/models.json' },
       capacity: { type: 'string', default: '6' },
       targets: { type: 'string' },
+      teams: { type: 'string' },
       'parallel-jobs': { type: 'string', default: '2' }
     }
   });
@@ -29,33 +32,49 @@ try {
   const configuration = values.demo ? {} : modelConfiguration(JSON.parse(await readFile(values.models, 'utf8')));
   const capacity = Number(values.capacity);
   const runsRoot = resolve(process.env.SPRINT_FOUNDRY_RUNS ?? 'runs', 'web');
-  const entries = values.targets && !values.demo ? JSON.parse(await readFile(values.targets, 'utf8')) : [];
-  const settings = values.demo ? undefined : await createIntegrationSettings({
-    path: resolve(runsRoot, 'integration-targets.json'), entries
-  });
-  const azureDevOps = !values.demo && process.env.SPRINT_FOUNDRY_ADO_TOKEN ? createAzureDevOps({
-    organization: process.env.SPRINT_FOUNDRY_ADO_ORGANIZATION,
-    project: process.env.SPRINT_FOUNDRY_ADO_PROJECT,
-    token: process.env.SPRINT_FOUNDRY_ADO_TOKEN,
-    planId: process.env.SPRINT_FOUNDRY_ADO_PLAN_ID,
-    suiteId: process.env.SPRINT_FOUNDRY_ADO_SUITE_ID,
-    storyType: process.env.SPRINT_FOUNDRY_ADO_STORY_TYPE
-  }) : undefined;
-  const portfolio = await createPortfolio({ path: resolve(runsRoot, 'portfolio.json'), azureDevOps });
-  const recordBacklog = createDeliveryBacklog(portfolio, {
-    autoPublish: Boolean(azureDevOps) && process.env.SPRINT_FOUNDRY_ADO_AUTO_PUBLISH === 'true'
-  });
-  const runRepository = createRepositoryRunner(settings?.targets ?? new Map(), { recordBacklog });
-  const runJob = createTaskRunner({
-    capacity, mode, configuration, recordBacklog,
-    plan: values.demo ? planDemo : (description, correction, intake) =>
-      invokeCodex(`${planningPrompt}\n${JSON.stringify({ description, correction, intake })}`, configuration.planner),
-    invokeFor: values.demo ? demoInvoker : profile => codexRunner(configuration, profile)
-  });
+  async function makeWorkspace({ directory, configured, azureDevOps, autoPublish, repositoryOnly }) {
+    const portfolio = await createPortfolio({ path: resolve(directory, 'portfolio.json'), azureDevOps });
+    const recordBacklog = createDeliveryBacklog(portfolio, { autoPublish: Boolean(azureDevOps) && autoPublish });
+    const runRepository = createRepositoryRunner(configured ?? new Map(), { recordBacklog });
+    const runLocal = createTaskRunner({
+      capacity, mode, configuration, recordBacklog,
+      plan: values.demo ? planDemo : (description, correction, intake) =>
+        invokeCodex(`${planningPrompt}\n${JSON.stringify({ description, correction, intake })}`, configuration.planner),
+      invokeFor: values.demo ? demoInvoker : profile => codexRunner(configuration, profile)
+    });
+    return { portfolio, runJob(options) {
+      if (options.targetId) return runRepository(options);
+      if (repositoryOnly) throw new Error('Team delivery requires a tenant-scoped repository executor.');
+      return runLocal(options);
+    } };
+  }
+  let workspace;
+  if (values.teams) {
+    if (values.targets) throw new Error('Configure delivery targets inside the teams file.');
+    const auth = createTeamAuth(JSON.parse(await readFile(values.teams, 'utf8')));
+    const workspaces = await createTeamWorkspaces(auth, { runsRoot, makeWorkspace, mode });
+    workspace = { team: { auth, workspaces } };
+  } else {
+    const entries = values.targets && !values.demo ? JSON.parse(await readFile(values.targets, 'utf8')) : [];
+    const settings = values.demo ? undefined : await createIntegrationSettings({
+      path: resolve(runsRoot, 'integration-targets.json'), entries
+    });
+    const azureDevOps = !values.demo && process.env.SPRINT_FOUNDRY_ADO_TOKEN ? createAzureDevOps({
+      organization: process.env.SPRINT_FOUNDRY_ADO_ORGANIZATION,
+      project: process.env.SPRINT_FOUNDRY_ADO_PROJECT,
+      token: process.env.SPRINT_FOUNDRY_ADO_TOKEN,
+      planId: process.env.SPRINT_FOUNDRY_ADO_PLAN_ID,
+      suiteId: process.env.SPRINT_FOUNDRY_ADO_SUITE_ID,
+      storyType: process.env.SPRINT_FOUNDRY_ADO_STORY_TYPE
+    }) : undefined;
+    workspace = { ...await makeWorkspace({ directory: runsRoot, configured: settings?.targets, azureDevOps,
+      autoPublish: process.env.SPRINT_FOUNDRY_ADO_AUTO_PUBLISH === 'true' }), runsRoot, settings,
+      ideBridges: values.demo ? undefined : createIdeBridges() };
+  }
   const server = await createJobServer({
-    runsRoot, runJob: options => options.targetId ? runRepository(options) : runJob(options),
+    ...workspace,
     parallelJobs: Number(values['parallel-jobs']), maxWorkers: capacity, mode,
-    sampleDescription: demoDescription, settings, portfolio, ideBridges: values.demo ? undefined : createIdeBridges()
+    sampleDescription: demoDescription
   });
   server.on('error', error => {
     console.error(error.message);

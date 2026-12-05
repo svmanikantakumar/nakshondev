@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in | Sprint Foundry</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/signin.js"></script>
+</head>
+<body>
+  <main class="shell signin-page">
+    <section class="card signin-card">
+      <h1>Sign in to Sprint Foundry</h1>
+      <form id="signin-form">
+        <label for="access-key">Workspace access key</label>
+        <input type="password" id="access-key" name="key" required autocomplete="current-password" autofocus>
+        <p class="field-note" id="signin-hint">Use the access key issued by your workspace operator.</p>
+        <button type="submit" class="launch-button" id="signin-submit">Sign in</button>
+      </form>
+      <p id="signin-status" role="status"></p>
+    </section>
+  </main>
+</body>
+</html>

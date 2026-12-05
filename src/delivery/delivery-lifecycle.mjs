@@ -23,23 +23,26 @@ export const deliveryLifecycle = [
     reviewers: ['operations'], needsDeployment: true }
 ];
 
-export function recordStageGates(stage, outcome, entry) {
+export function recordStageGates(stage, outcome, entry, { pending = false } = {}) {
   const substages = outcome?.subStages ?? {};
   const approvals = outcome?.approvals ?? {};
   const supportedText = value => typeof value === 'string' && value.trim().length > 0 && value.length <= 500;
   entry.subStages = stage.steps.map(id => {
     const evidence = substages[id]?.evidence;
-    const status = substages[id]?.status === 'passed' && supportedText(evidence) ? 'passed' : 'unverified';
-    return { id, status, evidence: status === 'passed' ? evidence : undefined };
+    const reported = substages[id]?.status;
+    const status = supportedText(evidence) && ['passed', 'failed'].includes(reported)
+      ? reported : pending ? 'pending' : 'unverified';
+    return { id, status, evidence: supportedText(evidence) ? evidence : undefined };
   });
   entry.approvals = stage.reviewers.map(role => {
     const reviewer = approvals[role]?.reviewer;
     const evidence = approvals[role]?.evidence;
-    const approved = approvals[role]?.decision === 'approved' && supportedText(reviewer) && supportedText(evidence);
-    return { role, status: approved ? 'approved' : 'unverified',
-      reviewer: approved ? reviewer : undefined, evidence: approved ? evidence : undefined };
+    const decision = approvals[role]?.decision;
+    const known = ['approved', 'rejected'].includes(decision) && supportedText(reviewer) && supportedText(evidence);
+    return { role, status: known ? decision : pending ? 'pending' : 'unverified',
+      reviewer: known ? reviewer : undefined, evidence: known ? evidence : undefined };
   });
   const unverified = [...entry.subStages.filter(item => item.status !== 'passed').map(item => item.id),
     ...entry.approvals.filter(item => item.status !== 'approved').map(item => item.role)];
-  requireThat(unverified.length === 0, `Missing passing evidence or approval: ${unverified.join(', ')}.`);
+  requireThat(pending || unverified.length === 0, `Missing passing evidence or approval: ${unverified.join(', ')}.`);
 }
