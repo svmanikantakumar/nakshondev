@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { runSprint } from '../src/sprint.mjs';
+import { roles } from '../src/roles.mjs';
+
+test('a passing fixture release follows a failed gate and executes independently', async () => {
+  const output = execFileSync(process.execPath, ['src/cli.mjs', 'demo'], { encoding: 'utf8' });
+  const directory = output.match(/^released: (.+)$/m)?.[1];
+  assert.ok(directory);
+  try {
+    const report = JSON.parse(await readFile(join(directory, 'evidence.json'), 'utf8'));
+    assert.equal(report.mode, 'fixture');
+    assert.equal(report.iterations.length, 2);
+    assert.ok(report.iterations[0].checks.some(check => !check.passed));
+    assert.ok(report.iterations[1].checks.every(check => check.passed));
+    assert.ok(report.iterations[1].reviews.every(review => review.approved));
+    assert.deepEqual(new Set(report.stages.map(stage => stage.role)), new Set(Object.keys(roles)));
+    const result = execFileSync(process.execPath, [
+      join(directory, 'release', 'run.mjs'), 'examples/input.json'
+    ], { encoding: 'utf8' });
+    assert.deepEqual(JSON.parse(result), { result: 'reorder' });
+  } finally {
+    await rm(directory, { recursive: true });
+  }
+});
+
+test('a runner failure records the failed stage and leaves no release', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'sprint-foundry-test-'));
+  const directory = join(root, 'run');
+  const brief = JSON.parse(await readFile('examples/brief.json', 'utf8'));
+  try {
+    const report = await runSprint({
+      brief, directory, mode: 'fixture', configuration: {},
+      invoke: async () => { throw new Error('provider unavailable'); }
+    });
+    assert.equal(report.status, 'failed');
+    assert.equal(report.stages[0].status, 'failed');
+    assert.equal(report.error, 'provider unavailable');
+    await assert.rejects(readFile(join(directory, 'release', 'service.json')), { code: 'ENOENT' });
+  } finally {
+    await rm(root, { recursive: true });
+  }
+});

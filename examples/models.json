@@ -1,0 +1,5 @@
+{
+  "model": "gpt-6.2-sol",
+  "architect": { "model": "gpt-6.2-astra", "effort": "high" },
+  "releaseTester": { "model": "gpt-6-luna", "effort": "low" }
+}

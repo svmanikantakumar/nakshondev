@@ -1,0 +1,32 @@
+# Sprint Foundry
+
+Sprint Foundry takes an Agile story and an acceptance contract through planning, implementation, testing, rework, and a runnable release. The first version delivers decision services that map numeric inputs to named outcomes using ordered rules.
+
+## Run the sample
+
+Use Node.js 22 or newer. Run `npm test` and `npm run demo`. The fixture demo runs without credentials or dependencies. An inclusive comparison first fails at the equality boundary, then a corrected rule set passes all five executable checks.
+
+Run `node <printed-run-directory>/release/run.mjs examples/input.json` to execute the sample release. It returns `{"result":"reorder"}`.
+
+## Run with Codex
+
+Install and authenticate the Codex CLI. Create a JSON model profile with a `model` string set to a Codex model available to your account. Optionally override `model` and `effort` in objects keyed by the role names in [src/roles.mjs](src/roles.mjs). On Windows, point `CODEX_BIN` at the native Codex executable if `codex.exe` is unavailable on PATH.
+
+Run `node src/cli.mjs codex examples/brief.json examples/models.json`. Adjust the sample profile to match the models available to your account. Set `SPRINT_FOUNDRY_RUNS` to choose the default output directory for runs.
+
+Each role gets a separate non-interactive Codex session in a temporary read-only working directory. Choose models that support the requested reasoning levels. The default effort is high for architectural design, medium for implementation and behavioral review, and low for release checklist review.
+
+| Role | Responsibility |
+| --- | --- |
+| Architect | Refine the story, plan sprint tasks, and record design decisions and risks |
+| Developer 1 | Implement the ordered decision rules |
+| Developer 2 | Independently write executable regression cases |
+| Tester 1 | Review acceptance coverage and results |
+| Tester 2 | Review regression coverage and boundary behavior |
+| Tester 3 | Verify release readiness |
+
+The product owner supplies the brief and acceptance examples. All executable checks and all three tester approvals are required for release. Gate failures feed the next iteration, up to three attempts. The independently developed test suite stays fixed across those attempts. A role gets one correction attempt after its proposal fails validation. Provider errors stop the sprint and are recorded. A release is written locally.
+
+## Competition evidence
+
+Each run writes an `evidence.json` file with the mode, role names, stage outputs, timestamps, requested models and reasoning levels, CLI-reported usage where available, test outcomes, tester decisions, and retrospective metrics. Fixture mode demonstrates the workflow. Run Codex mode to substantiate actual role and model usage for the competition. Review the evidence before publishing it, since the JSON can include project inputs and findings.

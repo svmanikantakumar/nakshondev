@@ -1,0 +1,72 @@
+import { mkdir, readFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { resolve } from 'node:path';
+import { codexRunner } from './codex.mjs';
+import { requireThat } from './decision.mjs';
+import { roles } from './roles.mjs';
+import { runSprint } from './sprint.mjs';
+
+const demoRunner = async (role, { attempt, checks }) => {
+  const artifacts = {
+    architect: {
+      story: 'As a stock manager, I want a reorder decision when stock drops below the minimum.',
+      tasks: ['Implement a numerical comparison.', 'Cover equality and zero-stock boundaries.'],
+      design: 'Compare current and minimum stock directly.',
+      risks: ['An inclusive comparison can trigger excess orders.']
+    },
+    developer: {
+      rules: [{ left: 'stock', op: attempt === 1 ? 'lte' : 'lt',
+        right: { input: 'minimum' }, result: 'reorder' }],
+      fallback: 'hold'
+    },
+    testDeveloper: {
+      cases: [
+        { input: { stock: 0, minimum: 0 }, expected: 'hold' },
+        { input: { stock: 0, minimum: 1 }, expected: 'reorder' }
+      ]
+    }
+  };
+  if (Object.hasOwn(artifacts, role)) return { artifact: artifacts[role] };
+  const approved = checks.every(check => check.passed);
+  return { artifact: {
+    approved,
+    summary: approved ? 'All executable checks passed.' : 'The equality boundary failed.',
+    findings: approved ? [] : ['Stock equal to the minimum must return hold.']
+  } };
+};
+
+const readJson = async path => JSON.parse(await readFile(path, 'utf8'));
+
+try {
+  const [mode, briefPath, configPath, outputPath] = process.argv.slice(2);
+  requireThat((mode === 'demo' && !briefPath) || (mode === 'codex' && briefPath && configPath),
+    'Usage: node src/cli.mjs demo | codex <brief.json> <models.json> [new-output-directory]');
+  const isDemo = mode === 'demo';
+  const brief = await readJson(isDemo ? new URL('../examples/brief.json', import.meta.url) : briefPath);
+  const profile = isDemo ? {} : await readJson(configPath);
+  const configuration = Object.fromEntries(Object.entries(roles).map(([role, definition]) => {
+    if (isDemo) return [role, {}];
+    const model = profile[role]?.model ?? profile.model;
+    const effort = profile[role]?.effort ?? definition.effort;
+    requireThat(typeof model === 'string' && model.trim(), `Missing model for ${role}.`);
+    requireThat(['none', 'minimal', 'low', 'medium', 'high', 'xhigh'].includes(effort),
+      `Unsupported effort for ${role}.`);
+    return [role, { model, effort }];
+  }));
+  const runsRoot = process.env.SPRINT_FOUNDRY_RUNS ?? 'runs';
+  if (!outputPath) await mkdir(runsRoot, { recursive: true });
+  const directory = resolve(outputPath ?? resolve(runsRoot, `${mode}-${randomUUID()}`));
+  const report = await runSprint({
+    brief, directory, configuration, mode: isDemo ? 'fixture' : 'codex',
+    invoke: isDemo ? demoRunner : codexRunner(configuration)
+  });
+  for (const iteration of report.iterations) {
+    console.log(`Attempt ${iteration.attempt}: ${iteration.checks.filter(check => check.passed).length}/${iteration.checks.length} checks passed`);
+  }
+  console.log(`${report.status}: ${directory}`);
+  if (report.error) console.error(report.error);
+  if (report.status !== 'released') process.exitCode = 1;
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 1;
+}

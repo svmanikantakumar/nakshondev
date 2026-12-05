@@ -1,0 +1,11 @@
+{
+  "name": "Stock reorder decision",
+  "goal": "Recommend reordering when stock is below its minimum. At or above the minimum, return hold.",
+  "inputs": ["stock", "minimum"],
+  "outcomes": ["reorder", "hold"],
+  "acceptance": [
+    {"input": {"stock": 2, "minimum": 5}, "expected": "reorder"},
+    {"input": {"stock": 5, "minimum": 5}, "expected": "hold"},
+    {"input": {"stock": 7, "minimum": 5}, "expected": "hold"}
+  ]
+}
