@@ -2,6 +2,8 @@
 
 The browser, MCP clients, and direct HTTP clients share the same local delivery queue. Submit a description from any client, then use its job ID to check progress and retrieve a verified release.
 
+Open **Integrations → IDE bridges** and select **Connect** for a detected editor. Sprint Foundry registers its MCP bridge in the editor’s native user configuration and verifies the saved entry. Activate or reload the server in the editor and complete any trust prompts there. **Copy config** is available when detection fails, another checkout owns the bridge entry, or the existing configuration uses an unsupported file format.
+
 ## Start the backend
 
 From the platform checkout, run `npm ci --ignore-scripts` and `npm start`. The default API origin is `http://127.0.0.1:4173`. Use `node web/start.mjs --demo` for the provided example without a Codex sign-in. The backend uses the configured Codex models for live delivery, regardless of which client submits a task.
@@ -18,9 +20,10 @@ Open **MCP Servers** in the agent panel, select **Manage MCP Servers**, then **V
 
 | Tool | Purpose |
 | --- | --- |
-| `submit_task` | Submit a description and an optional worker limit. Returns a job ID. |
+| `submit_task` | Submit a description and user-confirmed architecture intake, with an optional worker limit and target ID. Returns a job ID. |
 | `get_task` | Read status, stages, test counts, approvals, and available downloads for a job ID. |
 | `list_tasks` | List the 25 most recent delivery jobs. |
+| `list_targets` | List repository and deployment targets. Pass a target ID to `submit_task` for repository work. |
 
 Use `SPRINT_FOUNDRY_API_URL` in the MCP configuration to reach another port on the same host.
 
@@ -29,7 +32,8 @@ Use `SPRINT_FOUNDRY_API_URL` in the MCP configuration to reach another port on t
 | Request | Purpose |
 | --- | --- |
 | `GET /api/config` | Get the run mode and worker limits. |
-| `POST /api/jobs` | Send JSON with `description` and optional `workers`. Returns HTTP 202 and an ID. |
+| `GET /api/targets` | List available [repository delivery targets](repository-delivery.md). |
+| `POST /api/jobs` | Send JSON with `description`, confirmed `intake`, and optional `workers` and `targetId`. Returns HTTP 202 and an ID. |
 | `GET /api/jobs` | List delivery jobs. |
 | `GET /api/jobs/{id}` | Get the current report and verified artifact links. |
 | `GET /api/jobs/{id}/artifacts/{index}` | Download a released artifact using the link from the job response. |
@@ -38,7 +42,12 @@ Use `SPRINT_FOUNDRY_API_URL` in the MCP configuration to reach another port on t
 import { createApiClient } from 'sprint-foundry/api';
 
 const api = createApiClient('http://127.0.0.1:4173');
-const { id } = await api.submit('Build a dependency scheduler for JSON job lists.', 3);
+const intake = {
+  frontend: 'None', backend: 'Node.js', middleware: 'None', data: 'In memory',
+  hosting: 'standalone', provider: 'local', environment: 'Local machine',
+  scale: 'small', peakUsers: 10, confirmed: true
+};
+const { id } = await api.submit('Build a dependency scheduler for JSON job lists.', 3, undefined, intake);
 console.log(await api.get(id));
 ```
 

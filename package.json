@@ -1,14 +1,14 @@
 {
   "name": "sprint-foundry",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "exports": {
     ".": "./src/index.mjs",
-    "./codex": "./src/codex.mjs",
-    "./api": "./src/api-client.mjs",
-    "./local": "./src/sprint.mjs",
-    "./local-artifacts": "./src/release.mjs"
+    "./codex": "./src/integrations/codex.mjs",
+    "./api": "./src/integrations/api-client.mjs",
+    "./local": "./src/runtime/sprint.mjs",
+    "./local-artifacts": "./src/runtime/release.mjs"
   },
   "engines": {
     "node": ">=22"

@@ -7,6 +7,12 @@ import { setTimeout as delay } from 'node:timers/promises';
 import test from 'node:test';
 import { createJobServer } from '../web/server.mjs';
 
+const confirmedIntake = {
+  frontend: 'Browser', backend: 'Node.js', middleware: 'None', data: 'In memory',
+  hosting: 'standalone', provider: 'local', environment: 'Local machine', scale: 'small',
+  peakUsers: 20, confirmed: true
+};
+
 async function serve(t, runJob) {
   const runsRoot = await mkdtemp(join(tmpdir(), 'sprint-foundry-http-'));
   const server = await createJobServer({ runsRoot, runJob, mode: 'fixture' });
@@ -31,7 +37,7 @@ async function submit(base, description) {
   const response = await fetch(`${base}/api/jobs`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ description })
+    body: JSON.stringify({ description, intake: confirmedIntake })
   });
   assert.equal(response.status, 202);
   const job = await response.json();
@@ -54,13 +60,14 @@ async function waitForStatus(base, id, status) {
   assert.fail(`Expected ${status}; observed ${job?.status}: ${job?.error ?? ''}`);
 }
 
-test('a description alone leads to visible sprint progress and a verified download', async t => {
+test('a description and confirmed intake lead to visible sprint progress and a verified download', async t => {
   const description = 'Create a tool that trims text and converts it to lowercase.';
   const { promise: permitRelease, resolve: release } = Promise.withResolvers();
   const progress = { stages: [{ role: 'planner', stage: 'Understand task', status: 'completed' }] };
   const contents = JSON.stringify({ artifact: 'verified fixture' });
-  const base = await serve(t, async ({ description: request, workers, directory, update }) => {
+  const base = await serve(t, async ({ description: request, intake, workers, directory, update }) => {
     assert.equal(request, description);
+    assert.deepEqual(intake, confirmedIntake);
     assert.equal(workers, 4);
     await update({ status: 'running', report: progress });
     await permitRelease;
@@ -78,6 +85,7 @@ test('a description alone leads to visible sprint progress and a verified downlo
     id = await submit(base, description);
     const job = await waitForStatus(base, id, 'running');
     assert.equal(job.description, description);
+    assert.deepEqual(job.intake, confirmedIntake);
     assert.deepEqual(job.report, progress);
     assert.deepEqual(job.artifacts, []);
     const preRelease = await fetch(`${base}/api/jobs/${id}/artifacts/0`);
@@ -93,6 +101,30 @@ test('a description alone leads to visible sprint progress and a verified downlo
   assert.equal(download.status, 200);
   assert.match(download.headers.get('Content-Disposition'), /attachment.*release\.json/iu);
   assert.equal(await download.text(), contents);
+});
+
+test('missing or unconfirmed intake is rejected before the task is queued', async t => {
+  let invoked = false;
+  const base = await serve(t, async () => {
+    invoked = true;
+    return { status: 'blocked' };
+  });
+  const description = 'Create a text-to-slug tool.';
+
+  for (const intake of [undefined, { ...confirmedIntake, confirmed: false }]) {
+    const response = await fetch(`${base}/api/jobs`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ description, intake })
+    });
+    assert.equal(response.status, 400);
+    assert.match((await response.json()).error, /intake|confirm/i);
+  }
+
+  const jobs = await fetch(`${base}/api/jobs`);
+  assert.equal(jobs.status, 200);
+  assert.deepEqual(await jobs.json(), []);
+  assert.equal(invoked, false);
 });
 
 test('a blocked sprint retains its release-verification finding and exposes no download', async t => {

@@ -5,9 +5,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { promisify } from 'node:util';
-import { evaluate, validateArtifact, validateBrief } from '../src/javascript.mjs';
+import { evaluate, validateArtifact, validateBrief } from '../src/runtime/javascript.mjs';
 import { javascriptProfile } from '../src/profiles/javascript.mjs';
-import { createLocalArtifacts } from '../src/release.mjs';
+import { createLocalArtifacts } from '../src/runtime/release.mjs';
 
 const runChild = promisify(execFile);
 const brief = {
@@ -63,7 +63,7 @@ test('evaluations do not share guest state or reinterpret JSON property names', 
 });
 
 test('the evaluator interrupts a nonterminating function', async () => {
-  const evaluator = new URL('../src/javascript.mjs', import.meta.url).href;
+  const evaluator = new URL('../src/runtime/javascript.mjs', import.meta.url).href;
   const script = `
     import assert from 'node:assert/strict';
     import { evaluate } from ${JSON.stringify(evaluator)};

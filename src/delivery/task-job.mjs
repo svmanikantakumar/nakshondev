@@ -1,29 +1,43 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { runSprint } from './orchestrator.mjs';
-import { createLocalArtifacts } from './release.mjs';
+import { runSprint } from '../core/orchestrator.mjs';
+import { createLocalArtifacts } from '../runtime/release.mjs';
 import { createWorkerPool } from './worker-pool.mjs';
-import { archiveRelease } from './release-zip.mjs';
+import { archiveRelease } from '../runtime/release-zip.mjs';
 import { validateTaskPlan } from './task-plan.mjs';
+import { unsupportedLocalTechnology } from '../core/intake.mjs';
+import { localBacklog } from '../work-management/delivery-backlog.mjs';
 
-export function createTaskRunner({ plan, invokeFor, configuration, mode, capacity }) {
+export function createTaskRunner({ plan, invokeFor, configuration, mode, capacity, recordBacklog }) {
   const shared = createWorkerPool(capacity);
-  return async function runJob({ description, workers, directory, update }) {
+  return async function runJob({ id, description, workers, intake, directory, update }) {
     const local = createWorkerPool(workers);
     const invoke = work => local(() => shared(work));
-    await mkdir(directory);
+    await mkdir(directory, { recursive: true });
+    let projects;
+    let snapshots;
     const startedAt = new Date().toISOString();
     const planStage = {
       role: 'planner', stage: 'Understand the request and define acceptance',
       status: 'running', startedAt, ...configuration.planner
     };
-    const report = { mode, startedAt, stages: [planStage], iterations: [], projects: [] };
+    const accepted = intake ? [{
+      role: 'intake', stage: 'User confirmed architecture and deployment requirements',
+      status: 'completed', startedAt, finishedAt: startedAt
+    }] : [];
+    const report = { mode, intake, startedAt, stages: [...accepted, planStage], iterations: [], projects: [] };
     await update({ status: 'planning', report: structuredClone(report) });
+    const unsupported = unsupportedLocalTechnology(intake);
+    if (unsupported) {
+      planStage.status = 'blocked';
+      planStage.finishedAt = new Date().toISOString();
+      return finish('blocked', unsupported);
+    }
     let taskPlan;
     try {
       let correction;
       for (let attempt = 1; attempt <= 2; attempt++) {
-        const result = await invoke(() => plan(description, correction));
+        const result = await invoke(() => plan(description, correction, intake));
         planStage.threadId = result.threadId;
         planStage.usage = result.usage;
         try {
@@ -43,18 +57,26 @@ export function createTaskRunner({ plan, invokeFor, configuration, mode, capacit
       planStage.finishedAt = new Date().toISOString();
     }
     if (taskPlan.unsupported) return finish('blocked', taskPlan.unsupported);
+    for (const { profile } of taskPlan.projects) {
+      const mismatch = unsupportedLocalTechnology(intake, profile.id);
+      if (mismatch) return finish('blocked', mismatch);
+    }
 
-    const snapshots = new Array(taskPlan.projects.length).fill(null);
+    projects = taskPlan.projects;
+    snapshots = new Array(projects.length).fill(null);
+    await saveBacklog('ready');
     let pending = Promise.resolve();
     async function publish(index, snapshot) {
       snapshots[index] = snapshot;
       report.projects = snapshots.filter(Boolean);
-      report.stages = [planStage, ...report.projects.flatMap(project =>
+      report.stages = [...accepted, planStage, ...report.projects.flatMap(project =>
         project.stages.map(stage => ({ ...stage, project: project.project })))];
       report.iterations = report.projects.flatMap(project =>
         project.iterations.map(iteration => ({ ...iteration, project: project.project })));
-      const next = structuredClone(report);
-      pending = pending.catch(() => {}).then(() => update({ status: 'running', report: next }));
+      pending = pending.catch(() => {}).then(async () => {
+        await saveBacklog('in-progress');
+        await update({ status: 'running', report: structuredClone(report) });
+      });
       await pending;
     }
 
@@ -91,9 +113,16 @@ export function createTaskRunner({ plan, invokeFor, configuration, mode, capacit
     const result = await finish('released');
     return { ...result, artifacts: [...artifacts, { name: 'evidence.json', path: 'evidence.json' }] };
 
+    async function saveBacklog(status, publish = false) {
+      if (recordBacklog && projects) {
+        report.backlog = await recordBacklog(id, localBacklog(description, projects, snapshots, status), { publish });
+      }
+    }
+
     async function finish(status, error) {
       report.status = status;
       report.finishedAt = new Date().toISOString();
+      await saveBacklog(status === 'released' ? 'done' : 'in-progress', true);
       await writeFile(join(directory, 'evidence.json'), JSON.stringify(report, null, 2) + '\n');
       return { status, report, error };
     }

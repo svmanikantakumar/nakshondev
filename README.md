@@ -6,21 +6,29 @@ Sprint Foundry is a local AI delivery workspace. Describe the software you need 
 
 Use Node.js 22 or newer and an authenticated Codex CLI. Run `npm ci --ignore-scripts` followed by `npm start`, then open [Sprint Foundry on localhost](http://127.0.0.1:4173). Describe a task or choose **Use an example**, then select **Start delivery**. The run shows planning, development, integration checks, tester verdicts, and downloads when the release passes.
 
-**Max workers** controls concurrent turns for a job. Set the shared capacity and number of concurrent jobs with `node web/start.mjs --capacity 12 --parallel-jobs 3`. An intake plan can deliver up to four independent projects in one job. The built-in profiles cover numeric decisions, text pipelines, and custom JavaScript over JSON data. Try describing a dependency scheduler, pricing calculation, or structured data transformation. Requests that need capabilities outside the enabled profiles receive an explanation in the run.
+Every browser, HTTP, or MCP submission needs confirmed architecture intake. Select the frontend, backend, middleware and data stack, hosting model, deployment destination, and expected user scale. Enter **Platform chooses** to delegate a technology decision. Cloud must match an existing deployment target. Enterprise and unlimited tiers require a repository target, and unlimited still requires a peak concurrency estimate for planning. Agent workers are configured separately from application users.
+
+See [the enterprise delivery architecture](docs/enterprise-architecture.md) for stage ownership, evidence, platform boundaries, and production rollout criteria.
+
+Open **Lifecycle** to review the checks and approvals for repository delivery. A run creates its own epic, features, stories, tasks, and test cases. Open **Portfolio** from the run to review or revise those records. Azure DevOps publishing can run automatically when configured. [Portfolio and quality](docs/portfolio.md)
+
+**Max workers** controls concurrent turns for a job. Set the shared capacity and number of concurrent jobs with `node web/start.mjs --capacity 12 --parallel-jobs 3`. An intake plan can deliver up to four independent projects in one job. The built-in profiles cover numeric decisions, text pipelines, custom JavaScript over JSON data, and local browser apps with interactive forms. Requests that need capabilities outside the enabled profiles receive an explanation in the run.
 
 The custom JavaScript runtime evaluates synchronous JSON-to-JSON functions in fresh QuickJS WebAssembly contexts with time, stack, and memory limits. Generated code has no host file system, network, Node.js APIs, or external packages. The build verifies the same source through the bundled Node.js CLI, and the released ZIP includes the runtime dependencies.
+
+The local web app profile delivers interactive forms such as calculators. It generates labeled fields, action buttons, and a results panel, then verifies the packaged interface and actions through the running HTTP server. Extract a web-app release, run `node serve.mjs`, and open the address it prints. State is shared within one local app process and resets when that process stops.
 
 To try the browser without Codex credentials, run `node web/start.mjs --demo` and choose **Use an example**. This fixture demonstrates a rejected first attempt and successful rework. The UI marks fixture and Codex runs separately.
 
 ## Run the sample
 
-Use Node.js 22 or newer. Run `npm test` and `npm run demo`. The fixture demo runs without credentials or dependencies. An inclusive comparison first fails at the equality boundary, then a corrected rule set passes all five executable checks.
+Use Node.js 22 or newer. Run `npm ci --ignore-scripts`, `npm test`, and `npm run demo`. The fixture demo requires no Codex credentials. An inclusive comparison first fails at the equality boundary, then a corrected rule set passes all five executable checks.
 
 Run `node <printed-run-directory>/release/run.mjs examples/input.json` to execute the sample release. It returns `{"result":"reorder"}`.
 
 ## Run with Codex
 
-Install and authenticate the Codex CLI. Create a JSON model profile with a `model` string set to a Codex model available to your account. Optionally override `model` and `effort` in objects keyed by the role names in [src/roles.mjs](src/roles.mjs). On Windows, point `CODEX_BIN` at the native Codex executable if `codex.exe` is unavailable on PATH.
+Install and authenticate the Codex CLI. Create a JSON model profile with a `model` string set to a Codex model available to your account. Optionally override `model` and `effort` in objects keyed by the role names in [src/core/roles.mjs](src/core/roles.mjs). On Windows, point `CODEX_BIN` at the native Codex executable if `codex.exe` is unavailable on PATH.
 
 Run `node src/cli.mjs codex examples/brief.json examples/models.json`. Adjust the sample profile to match the models available to your account. Set `SPRINT_FOUNDRY_RUNS` to choose the default output directory for runs.
 
@@ -55,9 +63,11 @@ The [Sprint Evidence skill](skills/sprint-evidence/SKILL.md) describes the reusa
 
 Use the [integration guide](docs/integrations.md) to connect VS Code Copilot, Google Antigravity, or a direct HTTP client to the workspace job API.
 
+See the [development guide](docs/development.md) for module ownership, local verification, and release steps. The [gateway contract](docs/repository-delivery.md) covers repository delivery and deployment integrations.
+
 Import `runSprint` from `sprint-foundry` in an ESM host. The core uses JavaScript data and promises, so it can run inside a web worker, service, or job without launching the CLI. The host supplies the agent invoker and artifact adapter. Node.js hosts can use `codexRunner` from `sprint-foundry/codex` and `createLocalArtifacts` from `sprint-foundry/local-artifacts`.
 
-Pass a `profile` to supply project-specific brief and artifact validation, case identity, evaluation, result comparison, and agent instructions. The exported `decisionProfile`, `textProfile`, and `javascriptProfile` show the contract. The profile and artifact adapter can target a different runtime while preserving the sprint and release gates.
+Pass a `profile` to supply project-specific brief and artifact validation, case identity, evaluation, result comparison, and agent instructions. The exported `decisionProfile`, `textProfile`, `javascriptProfile`, and `webAppProfile` show the contract. The profile and artifact adapter can target a different runtime while preserving the sprint and release gates.
 
 | Interface | Host supplies |
 | --- | --- |

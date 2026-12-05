@@ -6,7 +6,7 @@ export async function planDemo(description) {
   if (description.trim() !== demoDescription) {
     return { artifact: { unsupported: 'The fixture runs the example task shown in the workspace. Start live mode to process a custom description.' } };
   }
-  const brief = JSON.parse(await readFile(new URL('../examples/brief-text.json', import.meta.url), 'utf8'));
+  const brief = JSON.parse(await readFile(new URL('../../examples/brief-text.json', import.meta.url), 'utf8'));
   return { artifact: { projects: [{ profile: 'text-pipeline', brief }] } };
 }
 

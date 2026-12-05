@@ -31,9 +31,10 @@ export function createApiClient(base = 'http://127.0.0.1:4173') {
 
   return {
     config: () => request('/api/config'),
-    submit: (description, workers) => request('/api/jobs', {
+    targets: () => request('/api/targets'),
+    submit: (description, workers, targetId, intake) => request('/api/jobs', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ description, workers })
+      body: JSON.stringify({ description, workers, targetId, intake })
     }),
     async list() { return (await request('/api/jobs')).map(describeDownloads); },
     async get(id) {

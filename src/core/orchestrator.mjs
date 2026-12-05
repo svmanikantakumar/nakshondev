@@ -1,7 +1,7 @@
-import { requireThat } from './contracts.mjs';
-import { roles, testers } from './roles.mjs';
+import { requireThat } from '../runtime/contracts.mjs';
+import { roles, testers, uxRole } from './roles.mjs';
 import { retainAcceptance } from './acceptance.mjs';
-import { decisionProfile } from './profiles/decision.mjs';
+import { decisionProfile } from '../profiles/decision.mjs';
 
 const hasText = value => typeof value === 'string' && value.trim().length > 0;
 
@@ -9,6 +9,13 @@ function verifyPlan(plan) {
   requireThat(hasText(plan?.story) && hasText(plan.design)
     && Array.isArray(plan.tasks) && plan.tasks.length >= 2 && plan.tasks.every(hasText)
     && Array.isArray(plan.risks) && plan.risks.every(hasText), 'Incomplete sprint plan.');
+}
+
+function verifyUx(design) {
+  for (const [key, minimum] of [['journey', 2], ['states', 2], ['accessibility', 1]]) {
+    requireThat(Array.isArray(design?.[key]) && design[key].length >= minimum && design[key].every(hasText),
+      `UX design requires observable ${key} details.`);
+  }
 }
 
 function verifyTests(profile, brief, retainedAcceptance, artifact) {
@@ -70,7 +77,7 @@ export async function runSprint({
 
   async function recordStage(role, context, verify, proposal) {
     const stage = {
-      role, stage: roles[role].stage, ...configuration[role], proposal,
+      role, stage: (roles[role] ?? uxRole).stage, ...configuration[role], proposal,
       startedAt: new Date().toISOString()
     };
     report.stages.push(stage);
@@ -109,14 +116,17 @@ export async function runSprint({
 
   try {
     const plan = await act('architect', { brief, retainedAcceptance }, verifyPlan);
+    const ux = profile.id === 'local-web-app'
+      ? await act('uxDesigner', { brief, retainedAcceptance, plan }, verifyUx)
+      : undefined;
     let cases;
     let feedback = [];
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-      const context = { brief, retainedAcceptance, plan, attempt, feedback };
+      const context = { brief, retainedAcceptance, plan, ux, attempt, feedback };
       const [candidate, testArtifact] = await runTogether([
         act('developer', context, value => profile.validateArtifact(brief, value)),
         cases ? Promise.resolve({ cases })
-          : act('testDeveloper', { brief, retainedAcceptance, plan },
+          : act('testDeveloper', { brief, retainedAcceptance, plan, ux },
             value => verifyTests(profile, brief, retainedAcceptance, value))
       ]);
       cases ??= [...testArtifact.cases];

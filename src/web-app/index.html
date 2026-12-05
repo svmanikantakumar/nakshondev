@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#eef1e9">
+  <title>Local application</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <span class="wordmark"><span class="wordmark-mark" aria-hidden="true"><i></i><i></i><i></i></span>Sprint Foundry</span>
+      <span class="connection" id="connection" data-state="loading" role="status">Connecting</span>
+    </div>
+  </header>
+
+  <main class="shell" id="main">
+    <div class="intro">
+      <h1 id="app-title">Local application</h1>
+      <p id="app-description"></p>
+    </div>
+    <div class="error-panel" id="error-panel" hidden>
+      <p id="error" role="alert"></p>
+      <button type="button" id="retry" hidden>Retry connection</button>
+    </div>
+    <div class="workspace" id="workspace" hidden>
+      <section class="card" aria-labelledby="control-title">
+        <div class="card-header"><h2 id="control-title">Controls</h2></div>
+        <form id="controls">
+          <fieldset id="control-group">
+            <legend class="visually-hidden">Application controls</legend>
+            <div class="fields" id="fields"></div>
+            <div class="actions" id="actions"></div>
+          </fieldset>
+        </form>
+      </section>
+      <section class="card" aria-labelledby="result-title">
+        <div class="card-header">
+          <h2 id="result-title">Results</h2>
+          <span id="result-count" class="result-count" hidden></span>
+        </div>
+        <div class="results" id="results">
+          <p id="message" class="message" role="status" aria-atomic="true">Results will appear after you run an action.</p>
+          <ul id="items" class="items" aria-label="Result items" hidden></ul>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

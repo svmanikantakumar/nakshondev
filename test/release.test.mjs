@@ -4,8 +4,8 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { runSprint } from '../src/sprint.mjs';
-import { roles } from '../src/roles.mjs';
+import { runSprint } from '../src/runtime/sprint.mjs';
+import { roles } from '../src/core/roles.mjs';
 
 test('a passing fixture release follows a failed gate and executes independently', async () => {
   const output = execFileSync(process.execPath, ['src/cli.mjs', 'demo'], { encoding: 'utf8' });

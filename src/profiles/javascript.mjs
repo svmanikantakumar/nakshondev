@@ -1,4 +1,4 @@
-import { checkCases, encodeJson, evaluate, validateArtifact, validateBrief } from '../javascript.mjs';
+import { checkCases, encodeJson, evaluate, validateArtifact, validateBrief } from '../runtime/javascript.mjs';
 
 export const javascriptProfile = {
   id: 'javascript-module',

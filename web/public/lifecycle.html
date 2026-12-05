@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Delivery lifecycle | Sprint Foundry</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/lifecycle.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/" aria-label="Sprint Foundry workspace">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        Sprint<span class="brand-accent">Foundry</span>
+      </a>
+      <nav class="nav" aria-label="Workspace navigation">
+        <a href="/">New task</a><a href="/runs">Runs</a><a href="/portfolio">Portfolio</a>
+        <a href="/lifecycle" aria-current="page">Lifecycle</a><a href="/integrations">Integrations</a>
+      </nav>
+    </div>
+  </header>
+  <main class="shell" id="main">
+    <h1>Delivery lifecycle</h1>
+    <p>Repository delivery starts after confirmed intake. A stage advances after its required checks pass and its reviewers approve.</p>
+    <p id="stage-catalog-status" role="status"></p>
+    <ol class="lifecycle-catalog" id="stage-catalog"></ol>
+  </main>
+</body>
+</html>

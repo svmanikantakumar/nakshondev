@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f6ef">
+  <title>Integrations | Sprint Foundry</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/integrations.js"></script>
+  <script type="module" src="/gateway-settings.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/" aria-label="Sprint Foundry workspace">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        Sprint<span class="brand-accent">Foundry</span>
+      </a>
+      <nav class="nav" aria-label="Workspace navigation">
+        <a href="/">New task</a>
+        <a href="/runs">Runs</a>
+        <a href="/portfolio">Portfolio</a>
+        <a href="/lifecycle">Lifecycle</a>
+        <a href="/integrations" aria-current="page">Integrations</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="shell workspace-page" id="main">
+    <section class="card integrations-card" id="integrations" aria-labelledby="integrations-title">
+      <div class="card-heading">
+        <h2 id="integrations-title">Integrations</h2>
+      </div>
+      <div class="integration-content">
+        <section class="gateway-settings" aria-labelledby="gateway-title">
+          <h3 id="gateway-title">Repositories and cloud</h3>
+          <div class="gateway-layout">
+            <div>
+              <h4>Delivery targets</h4>
+              <ul class="gateway-list" id="gateway-list"></ul>
+              <p class="field-note" id="gateway-empty">No targets configured.</p>
+              <button class="copy-button" type="button" id="gateway-new">New target</button>
+            </div>
+            <form class="gateway-form" id="gateway-form">
+              <h4 id="gateway-editor-title">New delivery target</h4>
+              <div class="gateway-fields">
+                <label>Target name<input name="label" required maxlength="240" placeholder="Team staging"></label>
+                <label>Target ID<input name="id" required pattern="[a-z0-9][a-z0-9_\-]{0,63}" placeholder="team-staging"></label>
+                <label>Repository provider<select name="repositoryProvider">
+                  <option value="azure-devops">Azure DevOps</option><option value="github">GitHub</option><option value="git">Generic Git</option>
+                </select></label>
+                <label>Repository ID<input name="repositoryId" required placeholder="organization/project/repository"></label>
+                <label>Branch or ref<input name="ref" required value="main"></label>
+                <label>Deployment provider<select name="deploymentProvider">
+                  <option value="">No deployment</option><option value="aws">AWS</option><option value="google-cloud">Google Cloud</option>
+                  <option value="azure-government">Azure Government</option><option value="gcc">GCC</option><option value="custom">Custom gateway</option>
+                </select></label>
+                <label id="gateway-environment" hidden>Environment<input name="environment" placeholder="staging"></label>
+                <label>Gateway URL<input name="url" required type="url" placeholder="https://gateway.example/delivery"></label>
+                <label class="gateway-credential">Credential reference<input name="tokenEnv" required spellcheck="false" placeholder="SPRINT_FOUNDRY_GATEWAY_TOKEN_STAGING">
+                  <span class="field-note">Enter the backend environment variable name. Keep the token itself out of this form.</span>
+                </label>
+              </div>
+              <div class="gateway-actions">
+                <button type="submit" class="launch-button">Save target</button>
+                <button class="copy-button" type="button" id="gateway-test" disabled>Test connection</button>
+              </div>
+            </form>
+          </div>
+          <p class="bridge-message" id="gateway-message" role="status"></p>
+        </section>
+        <h3>IDE bridges</h3>
+        <p class="integration-intro">Connect an editor to submit tasks and check progress. Connect adds Sprint Foundry to the editor’s user configuration. The editor still handles trust and tool approvals.</p>
+        <div class="bridge-settings">
+          <div>
+            <label for="bridge-path">Absolute path to your Sprint Foundry checkout</label>
+            <input id="bridge-path" type="text" spellcheck="false" placeholder="C:/Projects/Sprint-Foundry" aria-describedby="bridge-path-hint">
+            <p class="field-note" id="bridge-path-hint">The path is used here to generate the configuration.</p>
+          </div>
+          <div class="bridge-origin">
+            <span>Workspace API</span>
+            <code id="bridge-api"></code>
+          </div>
+        </div>
+        <div class="bridge-grid">
+          <article class="bridge" aria-labelledby="copilot-title">
+            <div class="bridge-heading">
+              <h3 id="copilot-title">GitHub Copilot in VS Code</h3>
+              <button type="button" class="copy-button" data-connect="copilot" disabled>Connect</button>
+              <button class="copy-button" type="button" data-copy="copilot" aria-label="Copy Copilot configuration">Copy config</button>
+            </div>
+            <p id="copilot-status" class="field-note" role="status">Checking availability…</p>
+            <p>Merge the <code>sprintFoundry</code> entry under <code>mcpServers</code> in your workspace’s <code>.mcp.json</code>. Start the server from Copilot’s MCP controls. <a href="https://code.visualstudio.com/docs/agents/reference/mcp-configuration">Copilot setup guide</a></p>
+            <pre tabindex="0" aria-label="Copilot configuration"><code id="copilot-config"></code></pre>
+          </article>
+          <article class="bridge" aria-labelledby="antigravity-title">
+            <div class="bridge-heading">
+              <h3 id="antigravity-title">Google Antigravity</h3>
+              <button type="button" class="copy-button" data-connect="antigravity" disabled>Connect</button>
+              <button class="copy-button" type="button" data-copy="antigravity" aria-label="Copy Antigravity configuration">Copy config</button>
+            </div>
+            <p id="antigravity-status" class="field-note" role="status">Checking availability…</p>
+            <p>In the agent panel, open <strong>MCP Servers</strong>, then <strong>Manage MCP Servers</strong> and <strong>View raw config</strong>. Merge the entry into <code>mcp_config.json</code>. <a href="https://antigravity.google/docs/mcp/?tab=ide#getting-started-by-surface">Antigravity setup guide</a></p>
+            <pre tabindex="0" aria-label="Antigravity configuration"><code id="antigravity-config"></code></pre>
+          </article>
+        </div>
+        <p class="bridge-message" id="bridge-message" role="status"></p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f6ef">
-  <title>Sprint Foundry — Autonomous delivery</title>
+  <title>New task | Sprint Foundry</title>
   <link rel="stylesheet" href="/styles.css">
   <script type="module" src="/app.js"></script>
 </head>
@@ -12,19 +12,22 @@
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="#main" aria-label="Sprint Foundry workspace">
+      <a class="brand" href="/" aria-label="Sprint Foundry workspace">
         <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
         Sprint<span class="brand-accent">Foundry</span>
       </a>
       <nav class="nav" aria-label="Workspace navigation">
-        <a href="#new-task">New task</a>
-        <a href="#runs">Runs</a>
+        <a href="/" aria-current="page">New task</a>
+        <a href="/runs">Runs</a>
+        <a href="/portfolio">Portfolio</a>
+        <a href="/lifecycle">Lifecycle</a>
+        <a href="/integrations">Integrations</a>
       </nav>
       <span class="connection" id="connection" data-state="connecting"><i></i><span>Connecting</span></span>
     </div>
   </header>
 
-  <main class="shell" id="main">
+  <main class="shell workspace-page" id="main">
     <div class="intro">
       <div>
         <p class="kicker">Autonomous delivery workspace</p>
@@ -39,7 +42,6 @@
       </ol>
     </div>
 
-    <div class="workspace">
       <section class="card task-card" id="new-task" aria-labelledby="task-title">
         <div class="card-heading">
           <span class="section-mark section-mark-new" aria-hidden="true">+</span>
@@ -53,6 +55,70 @@
           <textarea id="description" name="description" required maxlength="4000" placeholder="Describe the outcome and what a successful result should do." aria-describedby="description-hint"></textarea>
           <p class="field-note" id="description-hint">Include inputs, expected behavior, and any edge cases you care about.</p>
 
+          <fieldset class="project-intake" id="project-intake" aria-describedby="intake-hint">
+            <legend>Architecture preflight</legend>
+            <p class="field-note" id="intake-hint">Enter a technology, “None,” or “Platform chooses” for each layer. Choose where the release should run and estimate its peak load.</p>
+            <div class="intake-grid">
+              <label for="intake-frontend">Frontend
+                <input id="intake-frontend" name="frontend" type="text" required placeholder="e.g. React" maxlength="160">
+              </label>
+              <label for="intake-backend">Backend
+                <input id="intake-backend" name="backend" type="text" required placeholder="e.g. Node.js" maxlength="160">
+              </label>
+              <label for="intake-middleware">Middleware
+                <input id="intake-middleware" name="middleware" type="text" required placeholder="e.g. API gateway or None" maxlength="160">
+              </label>
+              <label for="intake-data">Data and storage
+                <input id="intake-data" name="data" type="text" required placeholder="e.g. PostgreSQL" maxlength="160">
+              </label>
+              <label for="intake-hosting">Hosting
+                <select id="intake-hosting" name="hosting" required>
+                  <option value="">Select hosting</option>
+                  <option value="standalone">Standalone</option>
+                  <option value="cloud">Cloud</option>
+                </select>
+              </label>
+              <label for="intake-provider">Provider
+                <select id="intake-provider" name="provider" required>
+                  <option value="">Select provider</option>
+                  <option value="local">Local</option>
+                  <option value="aws">AWS</option>
+                  <option value="google-cloud">Google Cloud</option>
+                  <option value="azure-government">Azure Government</option>
+                  <option value="gcc">Government Community Cloud (GCC)</option>
+                  <option value="custom">Custom</option>
+                </select>
+              </label>
+              <label for="intake-environment">Environment
+                <input id="intake-environment" name="environment" type="text" required placeholder="e.g. local, staging or production" maxlength="160">
+              </label>
+              <label for="intake-scale">User tier
+                <select id="intake-scale" name="scale" required>
+                  <option value="">Select a tier</option>
+                  <option value="standalone">Standalone</option>
+                  <option value="small">Small</option>
+                  <option value="medium">Medium</option>
+                  <option value="enterprise">Enterprise</option>
+                  <option value="unlimited">Unlimited (no fixed cap)</option>
+                </select>
+              </label>
+              <label for="intake-peak-users">Expected peak concurrent users
+                <input id="intake-peak-users" name="peakUsers" type="number" required min="1" step="1" placeholder="e.g. 100">
+              </label>
+              <label for="intake-testing">Testing platform
+                <select id="intake-testing" name="testing">
+                  <option value="native">Sprint Foundry</option>
+                  <option value="azure-test-plans">Azure Test Plans</option>
+                  <option value="gateway">Testing provider through gateway</option>
+                </select>
+              </label>
+            </div>
+            <label class="intake-confirm" for="intake-confirmed">
+              <input id="intake-confirmed" name="confirmed" type="checkbox" required>
+              I reviewed and confirm the architecture and capacity choices above.
+            </label>
+          </fieldset>
+
           <div class="workers">
             <div>
               <label for="workers">Max workers</label>
@@ -64,6 +130,15 @@
             </div>
           </div>
 
+          <div class="target-field" id="target-field" hidden>
+            <label for="target">Delivery target</label>
+            <select id="target" name="target" aria-describedby="target-hint">
+              <option value="">Local prototype</option>
+            </select>
+            <p class="field-note" id="target-hint">Build and verify a local release.</p>
+            <a class="field-note" href="/integrations">Configure delivery targets</a>
+          </div>
+
           <div class="form-footer">
             <button class="primary-button" id="launch" type="submit"><span aria-hidden="true">↗</span> <span>Start delivery</span></button>
             <p class="form-message" id="form-message" role="status"></p>
@@ -71,24 +146,6 @@
         </form>
       </section>
 
-      <section class="card activity-card" id="runs" aria-labelledby="activity-title">
-        <div class="card-heading">
-          <span class="section-mark section-mark-activity" aria-hidden="true">≋</span>
-          <h2 id="activity-title">Run activity</h2>
-          <span class="activity-count" id="run-count">0 runs</span>
-        </div>
-        <p class="activity-notice" id="activity-notice" role="status"></p>
-        <ul class="run-list" id="run-list" aria-label="Delivery runs"></ul>
-        <div class="run-detail" id="run-detail" aria-busy="false">
-          <div class="empty">
-            <span class="empty-mark" aria-hidden="true"><i></i><i></i><i></i></span>
-            <h3>No runs yet</h3>
-            <p>Start a task to see its progress and deliverables here.</p>
-          </div>
-        </div>
-        <p id="run-announcement" class="visually-hidden" role="status"></p>
-      </section>
-    </div>
   </main>
 </body>
 </html>

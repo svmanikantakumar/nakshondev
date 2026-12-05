@@ -3,6 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname } from 'node:path';
 import { pipeline } from 'node:stream/promises';
+import { validateIntake } from '../src/core/intake.mjs';
+import { deliveryLifecycle } from '../src/delivery/delivery-lifecycle.mjs';
 import { createJobStore } from './jobs.mjs';
 
 const publicRoot = new URL('./public/', import.meta.url);
@@ -18,7 +20,7 @@ function json(response, status, payload) {
   response.end(JSON.stringify(payload));
 }
 
-async function readJob(request, maxWorkers) {
+async function readJson(request) {
   if (request.headers['content-type']?.split(';')[0]?.trim().toLowerCase() !== 'application/json') {
     return { error: 'Send the task as application/json.', status: 415 };
   }
@@ -35,6 +37,14 @@ async function readJob(request, maxWorkers) {
   } catch {
     return { error: 'Task request is not valid JSON.', status: 400 };
   }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return { error: 'Send a JSON object.', status: 400 };
+  return { body };
+}
+
+async function readJob(request, maxWorkers, findTarget) {
+  const input = await readJson(request);
+  if (input.error) return input;
+  const { body } = input;
   const description = typeof body?.description === 'string' ? body.description.trim() : '';
   const workers = body?.workers ?? Math.min(4, maxWorkers);
   if (!description || description.length > 12_000) {
@@ -43,11 +53,38 @@ async function readJob(request, maxWorkers) {
   if (!Number.isSafeInteger(workers) || workers < 1 || workers > maxWorkers) {
     return { error: `Choose between 1 and ${maxWorkers} workers.`, status: 400 };
   }
-  return { description, workers };
+  const targetId = body?.targetId;
+  const target = targetId === undefined ? undefined : findTarget(targetId);
+  if (targetId !== undefined && !target) {
+    return { error: 'Choose a configured delivery target.', status: 400 };
+  }
+  let intake;
+  try {
+    intake = validateIntake(body.intake);
+  } catch (error) {
+    return { error: error.message, status: 400 };
+  }
+  if (intake.hosting === 'cloud') {
+    if (target?.deployment?.provider !== intake.provider
+      || target?.deployment?.environment !== intake.environment) {
+      return { error: 'Choose a delivery target that matches the confirmed cloud provider and environment.', status: 400 };
+    }
+  } else if (target?.deployment) {
+    return { error: 'Standalone hosting requires a delivery target without a cloud deployment.', status: 400 };
+  }
+  if (['enterprise', 'unlimited'].includes(intake.scale) && !target) {
+    return { error: 'Choose a repository delivery target for the confirmed scale.', status: 400 };
+  }
+  if (intake.testing && intake.testing !== 'native' && !target) {
+    return { error: 'Choose a repository delivery target for the external testing platform.', status: 400 };
+  }
+  return { description, workers, intake, targetId, targetVersion: target?.version };
 }
 
 async function serveAsset(response, pathname, method) {
-  const filename = pathname === '/' ? 'index.html' : pathname.slice(1);
+  const pages = { '/': 'index.html', '/runs': 'runs.html', '/integrations': 'integrations.html',
+    '/portfolio': 'portfolio.html', '/lifecycle': 'lifecycle.html' };
+  const filename = Object.hasOwn(pages, pathname) ? pages[pathname] : pathname.slice(1);
   const type = contentTypes.get(extname(filename));
   if (!type || !/^[a-z0-9][a-z0-9._-]*$/iu.test(filename)) return false;
   let content;
@@ -63,7 +100,7 @@ async function serveAsset(response, pathname, method) {
 }
 
 export async function createJobServer({
-  runsRoot, runJob, parallelJobs = 1, maxWorkers = 6, mode = 'codex', sampleDescription
+  runsRoot, runJob, parallelJobs = 1, maxWorkers = 6, mode = 'codex', sampleDescription, targets = [], settings, portfolio, ideBridges
 }) {
   if (typeof runJob !== 'function' || typeof runsRoot !== 'string' || !runsRoot.trim()
     || !Number.isSafeInteger(parallelJobs) || parallelJobs < 1
@@ -71,6 +108,15 @@ export async function createJobServer({
     throw new Error('Job server needs a runner, a storage directory, and positive worker limits.');
   }
   const store = await createJobStore({ runsRoot, runJob, parallelJobs });
+  const available = () => settings
+    ? settings.list().filter(target => target.credentialReady).map(({ id, label, repository, deployment }) =>
+      ({ id, label, repository, deployment }))
+    : targets;
+  const findTarget = id => {
+    if (!settings) return targets.find(target => target.id === id);
+    const target = settings.targets.get(id);
+    return target?.token ? { ...target.details, version: target.version } : undefined;
+  };
   return createServer(async (request, response) => {
     response.setHeader('Cache-Control', 'no-store');
     response.setHeader('X-Content-Type-Options', 'nosniff');
@@ -86,6 +132,64 @@ export async function createJobServer({
       if (pathname === '/api/config' && method === 'GET') {
         return json(response, 200, { mode, maxWorkers, defaultWorkers: Math.min(4, maxWorkers), sampleDescription });
       }
+      if (pathname === '/api/targets' && method === 'GET') return json(response, 200, available());
+      if (pathname === '/api/delivery-stages' && method === 'GET') return json(response, 200, deliveryLifecycle);
+      if (pathname === '/api/ide-bridges' && method === 'GET') {
+        return json(response, 200, await ideBridges?.list(`http://${host}`) ?? []);
+      }
+      if (ideBridges && pathname === '/api/ide-bridges' && method === 'POST') {
+        const origin = `http://${host}`;
+        if (request.headers.origin !== origin) {
+          return json(response, 403, { error: 'Connect editors from the local workspace.' });
+        }
+        const input = await readJson(request);
+        if (input.error) return json(response, input.status, { error: input.error });
+        try {
+          return json(response, 200, await ideBridges.provision(input.body.id, origin));
+        } catch (error) {
+          return json(response, 400, { error: error.code
+            ? 'The editor configuration could not be saved. Use Copy config to continue manually.' : error.message });
+        }
+      }
+      if (pathname === '/api/portfolio' && method === 'GET') {
+        return json(response, 200, portfolio?.list() ?? { items: [], azureDevOps: false });
+      }
+      if (portfolio && pathname === '/api/portfolio' && method === 'POST') {
+        if (request.headers.origin !== `http://${host}`) {
+          return json(response, 403, { error: 'Update the portfolio from the local workspace.' });
+        }
+        const input = await readJson(request);
+        if (input.error) return json(response, input.status, { error: input.error });
+        try {
+          const { action, item, id } = input.body;
+          if (action === 'save') return json(response, 200, await portfolio.save(item));
+          if (action === 'publish') return json(response, 200, await portfolio.publish(id));
+          return json(response, 400, { error: 'Choose a supported portfolio action.' });
+        } catch (error) {
+          return json(response, 400, { error: error.code ? 'Could not update the portfolio.' : error.message });
+        }
+      }
+      if (pathname === '/api/integrations' && method === 'GET') {
+        return json(response, 200, { editable: Boolean(settings), targets: settings?.list() ?? [] });
+      }
+      if (settings && pathname === '/api/integrations' && method === 'POST') {
+        if (request.headers.origin !== `http://${host}`) {
+          return json(response, 403, { error: 'Save settings from the local workspace.' });
+        }
+        const input = await readJson(request);
+        if (input.error) return json(response, input.status, { error: input.error });
+        if (!['save', 'test'].includes(input.body.action)) {
+          return json(response, 400, { error: 'Choose a supported integration action.' });
+        }
+        try {
+          const target = input.body.action === 'test'
+            ? await settings.test(input.body.id)
+            : await settings.save(input.body.target);
+          return json(response, 200, target);
+        } catch (error) {
+          return json(response, 400, { error: error.code ? 'Could not save the integration settings.' : error.message });
+        }
+      }
       if (pathname === '/api/jobs') {
         if (method === 'GET') return json(response, 200, store.list());
         if (method === 'POST') {
@@ -93,9 +197,9 @@ export async function createJobServer({
           if (origin && origin !== `http://${host}`) {
             return json(response, 403, { error: 'Submit from the local workspace.' });
           }
-          const job = await readJob(request, maxWorkers);
+          const job = await readJob(request, maxWorkers, findTarget);
           if (job.error) return json(response, job.status, { error: job.error });
-          return json(response, 202, await store.add(job.description, job.workers));
+          return json(response, 202, await store.add(job));
         }
         response.setHeader('Allow', 'GET, POST');
         return json(response, 405, { error: 'Method not supported.' });

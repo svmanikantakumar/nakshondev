@@ -26,3 +26,8 @@ export const roles = {
 };
 
 export const testers = ['acceptanceTester', 'regressionTester', 'releaseTester'];
+
+export const uxRole = {
+  stage: 'UX design', effort: 'medium',
+  instruction: 'Design the user experience from the brief and acceptance requirements. Return {"journey":["user action","visible response"],"states":["normal state","error or empty state"],"accessibility":["specific observable check"]}. Describe the real product interaction. Respect the approved fields and actions. Include validation feedback and keyboard access.'
+};

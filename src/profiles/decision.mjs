@@ -1,4 +1,4 @@
-import { checkCases, evaluate, validateArtifact, validateBrief } from '../decision.mjs';
+import { checkCases, evaluate, validateArtifact, validateBrief } from '../runtime/decision.mjs';
 
 export const decisionProfile = {
   id: 'numeric-decision',

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f6ef">
+  <title>Portfolio | Sprint Foundry</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/portfolio.css">
+  <script type="module" src="/portfolio.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/" aria-label="Sprint Foundry workspace">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        Sprint<span class="brand-accent">Foundry</span>
+      </a>
+      <nav class="nav" aria-label="Workspace navigation">
+        <a href="/">New task</a>
+        <a href="/runs">Runs</a>
+        <a href="/portfolio" aria-current="page">Portfolio</a>
+        <a href="/lifecycle">Lifecycle</a>
+        <a href="/integrations">Integrations</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="shell workspace-page portfolio" id="main">
+    <div class="portfolio-heading">
+      <h1>Portfolio and quality</h1>
+      <p class="portfolio-connection" id="ado-connection" role="status">Loading portfolio</p>
+    </div>
+    <p id="portfolio-error" class="portfolio-error" role="alert" hidden></p>
+    <div class="portfolio-grid">
+      <section class="card portfolio-backlog" aria-labelledby="backlog-title">
+        <div class="card-heading">
+          <h2 id="backlog-title">Work items</h2>
+          <a href="/portfolio" id="all-items" hidden>All work items</a>
+          <button class="portfolio-secondary" id="create-item" type="button" disabled>New item</button>
+        </div>
+        <div id="backlog" class="backlog-body" aria-busy="true">
+          <p class="field-note" id="backlog-empty">Loading work items.</p>
+          <ul class="portfolio-tree" id="portfolio-tree" aria-label="Work item hierarchy" hidden></ul>
+        </div>
+      </section>
+      <section class="card portfolio-editor" aria-labelledby="editor-title">
+        <div class="card-heading">
+          <h2 id="editor-title">New work item</h2>
+          <span class="portfolio-sync" id="editor-sync" hidden></span>
+        </div>
+        <form id="portfolio-form">
+          <fieldset id="editor-fields" disabled>
+            <legend class="visually-hidden">Work item details</legend>
+            <div class="portfolio-fields">
+              <label>Type
+                <select name="type" required>
+                  <option value="epic">Epic</option>
+                  <option value="feature">Feature</option>
+                  <option value="story">Story</option>
+                  <option value="task">Task</option>
+                  <option value="test-case">Test case</option>
+                </select>
+              </label>
+              <label>Status
+                <select name="status" required>
+                  <option value="draft">Draft</option>
+                  <option value="ready">Ready</option>
+                  <option value="in-progress">In progress</option>
+                  <option value="done">Done</option>
+                </select>
+              </label>
+              <label class="portfolio-wide">Title
+                <input name="title" type="text" required maxlength="240">
+              </label>
+              <label class="portfolio-wide" id="portfolio-parent">Parent work item
+                <select name="parentId"></select>
+              </label>
+              <label class="portfolio-wide">Description
+                <textarea name="description" rows="4" maxlength="12000" placeholder="Describe the work and what it should achieve."></textarea>
+              </label>
+            </div>
+            <fieldset class="portfolio-steps" id="test-steps" hidden disabled>
+              <legend>Test steps</legend>
+              <p class="field-note">Describe what to do and what should happen for each step.</p>
+              <ol id="step-list"></ol>
+              <button class="portfolio-secondary" type="button" id="add-step">Add step</button>
+            </fieldset>
+            <div class="portfolio-actions">
+              <button class="primary-button" type="submit">Save item</button>
+              <button class="portfolio-secondary" type="button" id="publish-item" disabled>Publish to Azure DevOps</button>
+            </div>
+            <p id="publish-hint" class="field-note">Set up Azure DevOps before publishing items.</p>
+          </fieldset>
+          <p id="portfolio-message" class="portfolio-message" role="status"></p>
+        </form>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

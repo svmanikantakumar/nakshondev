@@ -5,7 +5,7 @@
       "command": "node",
       "args": ["/absolute/path/to/Sprint-Foundry/integrations/mcp.mjs"],
       "env": { "SPRINT_FOUNDRY_API_URL": "http://127.0.0.1:4173" },
-      "tools": ["submit_task", "get_task", "list_tasks"]
+      "tools": ["submit_task", "get_task", "list_tasks", "list_targets"]
     }
   }
 }

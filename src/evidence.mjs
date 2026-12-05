@@ -37,6 +37,7 @@ try {
   const overlaps = (first, second) => report.stages.some(left => left.role === first
     && report.stages.some(right => right.role === second && left.invokedAt < right.invocationFinishedAt
       && right.invokedAt < left.invocationFinishedAt));
+  const gatewayStages = report.stages.filter(stage => Array.isArray(stage.subStages));
   const lines = [
     '# Codex Evidence Pack',
     '',
@@ -66,10 +67,12 @@ try {
       return `- Attempt ${attempt} passed ${passed}/${checks.length} executable checks and received ${approvals}/3 tester approvals.`;
     }),
     ...report.iterations.filter(item => Array.isArray(item.packageChecks)).map(({ attempt, packageChecks }) =>
-      `- Attempt ${attempt} passed ${packageChecks.filter(check => check.passed).length}/${packageChecks.length} checks through the packaged CLI in a separate process.`),
+      `- Attempt ${attempt} passed ${packageChecks.filter(check => check.passed).length}/${packageChecks.length} checks against the packaged runtime in a separate process.`),
     ...report.iterations.filter(item => /^[0-9a-f]{64}$/u.test(item.packageDigest ?? '')).map(({ attempt, packageDigest }) =>
       `- Attempt ${attempt} verified service manifest SHA-256 \`${packageDigest}\`.`),
-    ...(report.iterations.length === 0 ? ['- The run did not reach executable gates.'] : []),
+    ...gatewayStages.map(stage => `- ${cell(stage.stage)} recorded ${stage.subStages.filter(check => check.status === 'passed').length}/${stage.subStages.length} passing gateway checks and ${stage.approvals.filter(approval => approval.status === 'approved').length}/${stage.approvals.length} approvals.`),
+    ...(report.backlog ? [`- The run generated ${report.backlog.count} linked work items.${report.backlog.published === undefined ? '' : ` Azure DevOps publication confirmed for ${report.backlog.published}.`}`] : []),
+    ...(report.iterations.length === 0 && gatewayStages.length === 0 ? ['- The run did not reach executable gates.'] : []),
     '',
     ...(baseline ? [
       '## Model and effort comparison',

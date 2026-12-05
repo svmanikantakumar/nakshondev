@@ -2,12 +2,12 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { codexRunner } from './codex.mjs';
-import { requireThat } from './decision.mjs';
-import { roles } from './roles.mjs';
-import { modelConfiguration } from './model-config.mjs';
-import { runSprint } from './sprint.mjs';
-import { decisionProfile, textProfile, javascriptProfile } from './index.mjs';
+import { codexRunner } from './integrations/codex.mjs';
+import { requireThat } from './runtime/decision.mjs';
+import { roles } from './core/roles.mjs';
+import { modelConfiguration } from './integrations/model-config.mjs';
+import { runSprint } from './runtime/sprint.mjs';
+import { decisionProfile, textProfile, javascriptProfile, webAppProfile } from './index.mjs';
 
 const demoRunner = async (role, { attempt, checks }) => {
   const artifacts = {
@@ -49,7 +49,7 @@ try {
     || (mode === 'codex' && briefPath && configPath && positionals.length <= 4),
     'Usage: node src/cli.mjs demo | codex <brief.json> <models.json> [new-output-directory] [--profile <id>] [--previous <service.json>]');
   const isDemo = mode === 'demo';
-  const projectProfile = [decisionProfile, textProfile, javascriptProfile]
+  const projectProfile = [decisionProfile, textProfile, javascriptProfile, webAppProfile]
     .find(entry => entry.id === (values.profile ?? decisionProfile.id));
   requireThat(projectProfile, `Unknown project profile ${values.profile}.`);
   const brief = await readJson(isDemo ? new URL('../examples/brief.json', import.meta.url) : briefPath);

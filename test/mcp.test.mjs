@@ -4,18 +4,38 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { createDeliveryBacklog } from '../src/work-management/delivery-backlog.mjs';
+import { createPortfolio } from '../src/work-management/portfolio.mjs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { createApiClient } from '../src/api-client.mjs';
-import { createTaskRunner } from '../src/task-job.mjs';
-import { demoDescription, demoInvoker, planDemo } from '../src/task-fixture.mjs';
+import { createApiClient } from '../src/integrations/api-client.mjs';
+import { createTaskRunner } from '../src/delivery/task-job.mjs';
+import { demoDescription, demoInvoker, planDemo } from '../src/delivery/task-fixture.mjs';
 import { createJobServer } from '../web/server.mjs';
+
+const confirmedIntake = {
+  frontend: 'Platform chooses', backend: 'Node.js', middleware: 'None', data: 'In memory',
+  hosting: 'standalone', provider: 'local', environment: 'Local machine', scale: 'small',
+  peakUsers: 20, confirmed: true
+};
 
 test('the MCP bridge and HTTP API share a complete delivery and release', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'sf-mcp-'));
-  const runJob = createTaskRunner({ plan: planDemo, invokeFor: demoInvoker, mode: 'fixture', configuration: {}, capacity: 2 });
-  const server = await createJobServer({ runsRoot: directory, runJob, mode: 'fixture' });
+  const path = join(directory, 'portfolio.json');
+  let nextRemoteId = 100;
+  const azureDevOps = {
+    async publish(item, parentId) {
+      assert.equal(Boolean(parentId), item.type !== 'epic');
+      return nextRemoteId++;
+    },
+    async attachTestCase() {}
+  };
+  const portfolio = await createPortfolio({ path, azureDevOps });
+  const recordBacklog = createDeliveryBacklog(portfolio, { autoPublish: true });
+  const runJob = createTaskRunner({ plan: planDemo, invokeFor: demoInvoker, mode: 'fixture',
+    configuration: {}, capacity: 2, recordBacklog });
+  const server = await createJobServer({ runsRoot: directory, runJob, mode: 'fixture', portfolio });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -26,13 +46,20 @@ test('the MCP bridge and HTTP API share a complete delivery and release', async 
       env: { SPRINT_FOUNDRY_API_URL: base }, stderr: 'inherit'
     }));
     const { tools } = await client.listTools();
-    assert.deepEqual(tools.map(tool => tool.name).sort(), ['get_task', 'list_tasks', 'submit_task']);
+    assert.deepEqual(tools.map(tool => tool.name).sort(), ['get_task', 'list_targets', 'list_tasks', 'submit_task']);
+    assert.ok(tools.find(tool => tool.name === 'submit_task').inputSchema.required.includes('intake'));
     const call = async (name, args) => {
       const response = await client.callTool({ name, arguments: args });
       assert.equal(response.isError, undefined, response.content[0].text);
       return JSON.parse(response.content[0].text);
     };
-    const { id } = await call('submit_task', { description: demoDescription, workers: 2 });
+    assert.deepEqual(await call('list_targets', {}), { targets: [] });
+    const rejected = await client.callTool({ name: 'submit_task', arguments: {
+      description: demoDescription, workers: 2
+    } });
+    assert.equal(rejected.isError, true);
+    assert.deepEqual(await call('list_tasks', {}), { jobs: [] });
+    const { id } = await call('submit_task', { description: demoDescription, workers: 2, intake: confirmedIntake });
     let job;
     for (let attempt = 0; attempt < 120; attempt++) {
       job = await call('get_task', { id });
@@ -43,10 +70,25 @@ test('the MCP bridge and HTTP API share a complete delivery and release', async 
     assert.equal(job.iterations.at(-1).packagedPassed, 5);
     assert.equal((await call('list_tasks', {})).jobs[0].id, id);
     const http = createApiClient(base);
-    assert.equal((await http.get(id)).status, job.status);
+    const persisted = await http.get(id);
+    assert.equal(persisted.status, job.status);
+    assert.deepEqual(persisted.intake, confirmedIntake);
     const archive = await fetch(job.artifacts.find(artifact => artifact.name.endsWith('.zip')).url);
     assert.equal(archive.status, 200);
     assert.equal(Buffer.from(await archive.arrayBuffer()).readUInt32LE(), 0x04034b50);
+    const { items } = await (await fetch(`${base}/api/portfolio`)).json();
+    assert.equal(items.length, 10);
+    assert.ok(items.every(item => item.source.jobId === id && item.status === 'done' && item.syncStatus === 'published'));
+    assert.match(items.find(item => item.type === 'story').title, /consistent slugs/);
+    for (const item of items.filter(item => item.type !== 'epic')) assert.ok(items.some(parent => parent.id === item.parentId));
+    const reopened = await createPortfolio({ path, azureDevOps });
+    const epic = items.find(item => item.type === 'epic');
+    await reopened.save({ ...epic, title: 'Owner revised title', status: 'ready' });
+    const replay = createDeliveryBacklog(reopened, { autoPublish: true });
+    const repeated = await replay(id, [{ ...epic, key: epic.source.key }]);
+    assert.equal(repeated.count, 1);
+    assert.equal(reopened.list().items.find(item => item.id === epic.id).title, 'Owner revised title');
+    assert.equal(nextRemoteId, 110);
   } finally {
     await client.close();
     server.closeAllConnections();

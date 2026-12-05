@@ -59,7 +59,9 @@ export async function createJobStore({ runsRoot, runJob, parallelJobs }) {
       continue;
     }
     if (job?.id !== entry.name || !Array.isArray(job.artifacts)) continue;
-    if (activeStatuses.has(job.status)) {
+    if (job.status === 'queued' || (job.targetId && activeStatuses.has(job.status))) {
+      queue.push(job);
+    } else if (activeStatuses.has(job.status)) {
       await patch(job, { status: 'failed', error: 'The job server stopped before this sprint finished.' });
     }
     jobs.set(job.id, job);
@@ -83,8 +85,9 @@ export async function createJobStore({ runsRoot, runJob, parallelJobs }) {
 
     try {
       await update({ status: 'planning' });
-      const { id, description, workers } = job;
-      const result = await runJob({ id, description, workers, directory: output(id), update });
+      const { id, description, workers, intake, targetId, targetVersion } = job;
+      const result = await runJob({ id, description, workers, intake: structuredClone(intake),
+        targetId, targetVersion, directory: output(id), update, previousReport: structuredClone(job.report) });
       await updates;
       if (!terminalStatuses.has(result?.status)) throw new Error('The runner did not return a terminal status.');
       const artifacts = [];
@@ -124,10 +127,12 @@ export async function createJobStore({ runsRoot, runJob, parallelJobs }) {
     }
   }
 
+  startQueued();
   return {
-    async add(description, workers) {
+    async add({ description, workers, intake, targetId, targetVersion }) {
       const now = new Date().toISOString();
-      const job = { id: randomUUID(), status: 'queued', description, workers, createdAt: now, updatedAt: now, artifacts: [] };
+      const job = { id: randomUUID(), status: 'queued', description, workers, intake, targetId, targetVersion,
+        createdAt: now, updatedAt: now, artifacts: [] };
       await mkdir(jobRoot(job.id));
       await save(job);
       jobs.set(job.id, job);

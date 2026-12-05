@@ -1,4 +1,4 @@
-import { requireThat } from './contracts.mjs';
+import { requireThat } from '../runtime/contracts.mjs';
 
 export function retainAcceptance(profile, brief, previous) {
   const current = new Map();

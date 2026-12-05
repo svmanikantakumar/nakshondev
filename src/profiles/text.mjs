@@ -1,4 +1,4 @@
-import { checkCases, evaluate, validateArtifact, validateBrief } from '../text.mjs';
+import { checkCases, evaluate, validateArtifact, validateBrief } from '../runtime/text.mjs';
 
 export const textProfile = {
   id: 'text-pipeline',
