@@ -42,6 +42,21 @@ export async function runSprint({ brief, directory, invoke, configuration, mode,
     status: 'running', stages: [], iterations: []
   };
   await save(directory, 'brief.json', brief);
+  let evidenceWrite = Promise.resolve();
+
+  function checkpoint() {
+    const snapshot = JSON.stringify(report, null, 2) + '\n';
+    evidenceWrite = evidenceWrite.catch(() => {}).then(() =>
+      writeFile(join(directory, 'evidence.json'), snapshot));
+    return evidenceWrite;
+  }
+
+  async function runTogether(tasks) {
+    const results = await Promise.allSettled(tasks);
+    const failure = results.find(result => result.status === 'rejected');
+    if (failure) throw failure.reason;
+    return results.map(result => result.value);
+  }
 
   async function act(role, context, verify) {
     let correction;
@@ -60,9 +75,15 @@ export async function runSprint({ brief, directory, invoke, configuration, mode,
     };
     report.stages.push(stage);
     stage.status = 'running';
-    await save(directory, 'evidence.json', report);
+    await checkpoint();
     try {
-      const result = await invoke(role, context);
+      let result;
+      stage.invokedAt = new Date().toISOString();
+      try {
+        result = await invoke(role, context);
+      } finally {
+        stage.invocationFinishedAt = new Date().toISOString();
+      }
       stage.threadId = result.threadId;
       stage.usage = result.usage;
       stage.artifact = result.artifact;
@@ -82,17 +103,22 @@ export async function runSprint({ brief, directory, invoke, configuration, mode,
       throw error;
     } finally {
       stage.finishedAt = new Date().toISOString();
-      await save(directory, 'evidence.json', report);
+      await checkpoint();
     }
   }
 
   try {
     const plan = await act('architect', { brief }, verifyPlan);
-    const { cases } = await act('testDeveloper', { brief, plan }, value => verifyTests(brief, value));
+    let cases;
     let feedback = [];
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       const context = { brief, plan, attempt, feedback };
-      const candidate = await act('developer', context, value => validateArtifact(brief, value));
+      const [candidate, testArtifact] = await runTogether([
+        act('developer', context, value => validateArtifact(brief, value)),
+        cases ? Promise.resolve({ cases })
+          : act('testDeveloper', { brief, plan }, value => verifyTests(brief, value))
+      ]);
+      cases = testArtifact.cases;
       const check = (suite, tests) => tests.map(test => {
         const actual = evaluate(brief, candidate, test.input);
         return { suite, ...test, actual, passed: actual === test.expected };
@@ -101,12 +127,16 @@ export async function runSprint({ brief, directory, invoke, configuration, mode,
       const reviews = [];
       const iteration = { attempt, checks, reviews };
       report.iterations.push(iteration);
-      for (const tester of testers) {
+      const reviewContext = { ...context, candidate, checks, releaseCommand };
+      await runTogether(testers.slice(0, 2).map(async tester => {
         const review = await act(tester, {
-          ...context, candidate, checks, reviews, releaseCommand
+          ...reviewContext, reviews: []
         }, verifyReview);
-        reviews.push({ tester, ...review });
-      }
+        reviews.push({ ...review, tester });
+      }));
+      const releaseTester = testers[2];
+      const releaseReview = await act(releaseTester, { ...reviewContext, reviews }, verifyReview);
+      reviews.push({ ...releaseReview, tester: releaseTester });
       feedback = [
         ...checks.filter(check => !check.passed),
         ...reviews.filter(review => !review.approved)
@@ -134,7 +164,7 @@ export async function runSprint({ brief, directory, invoke, configuration, mode,
     report.error = error.message;
   } finally {
     report.finishedAt = new Date().toISOString();
-    await save(directory, 'evidence.json', report);
+    await checkpoint();
   }
   return report;
 }

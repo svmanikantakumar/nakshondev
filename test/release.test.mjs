@@ -59,7 +59,7 @@ test('a transient failure retries the same role with recorded correction context
     const report = await runSprint({
       brief, directory, mode: 'fixture', configuration: {},
       invoke: async (role, context) => {
-        if (role === 'testDeveloper') throw new Error('stop after architecture');
+        if (role !== 'architect') throw new Error('stop after architecture');
         if (!context.correction) throw Object.assign(new Error('turn timed out'), { retryable: true });
         assert.equal(context.correction, 'turn timed out');
         return { artifact: { story: 'Deliver a rule', design: 'Compare values',
@@ -67,8 +67,40 @@ test('a transient failure retries the same role with recorded correction context
       }
     });
     assert.deepEqual(report.stages.map(stage => [stage.role, stage.proposal, stage.status]), [
-      ['architect', 1, 'failed'], ['architect', 2, 'completed'], ['testDeveloper', 1, 'failed']
+      ['architect', 1, 'failed'], ['architect', 2, 'completed'],
+      ['developer', 1, 'failed'], ['testDeveloper', 1, 'failed']
     ]);
+  } finally {
+    await rm(root, { recursive: true });
+  }
+});
+
+test('a completed tester verdict survives a parallel peer failure', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'sprint-foundry-test-'));
+  const directory = join(root, 'run');
+  const brief = JSON.parse(await readFile('examples/brief.json', 'utf8'));
+  try {
+    const report = await runSprint({
+      brief, directory, mode: 'fixture', configuration: {},
+      invoke: async role => {
+        const artifacts = {
+          architect: { story: 'Check stock', design: 'Compare values', tasks: ['Implement', 'Test'], risks: [] },
+          developer: { rules: [{ left: 'stock', op: 'lt', right: { input: 'minimum' }, result: 'reorder' }],
+            fallback: 'hold' },
+          testDeveloper: { cases: [
+            { input: { stock: 0, minimum: 1 }, expected: 'reorder' },
+            { input: { stock: 0, minimum: 0 }, expected: 'hold' }
+          ] },
+          acceptanceTester: { approved: true, summary: 'All checks passed', findings: [] }
+        };
+        if (!Object.hasOwn(artifacts, role)) throw new Error(`Unexpected completion for ${role}`);
+        return { artifact: artifacts[role] };
+      }
+    });
+    const recorded = JSON.parse(await readFile(join(directory, 'evidence.json'), 'utf8'));
+    assert.equal(report.status, 'failed');
+    assert.deepEqual(recorded.iterations[0].reviews.map(review => review.tester), ['acceptanceTester']);
+    assert.equal(recorded.stages.some(stage => stage.role === 'releaseTester'), false);
   } finally {
     await rm(root, { recursive: true });
   }
