@@ -18,17 +18,17 @@ async function findArtifact(directory, path) {
   return { location, size: info.size };
 }
 
-function publicJob(job) {
+function publicJob(job, projectId) {
   const { artifacts, ...summary } = job;
   return {
     ...summary,
     artifacts: artifacts.map(({ name }, index) => ({
-      name, url: `/api/jobs/${job.id}/artifacts/${index}`
+      name, url: `/api/jobs/${job.id}/artifacts/${index}${projectId ? `?project=${encodeURIComponent(projectId)}` : ''}`
     }))
   };
 }
 
-export async function createJobStore({ runsRoot, runJob, parallelJobs, schedule = work => work() }) {
+export async function createJobStore({ runsRoot, runJob, parallelJobs, schedule = work => work(), projectId }) {
   const root = resolve(runsRoot);
   const jobs = new Map();
   const queue = [];
@@ -142,11 +142,11 @@ export async function createJobStore({ runsRoot, runJob, parallelJobs, schedule 
     },
     list() {
       return [...jobs.values()].sort((left, right) => right.createdAt.localeCompare(left.createdAt))
-        .map(({ report, ...job }) => publicJob(job));
+        .map(({ report, ...job }) => publicJob(job, projectId));
     },
     get(id) {
       const job = jobs.get(id);
-      return job ? publicJob(job) : undefined;
+      return job ? publicJob(job, projectId) : undefined;
     },
     async artifact(id, index) {
       const artifact = jobs.get(id)?.artifacts[index];

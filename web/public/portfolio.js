@@ -1,3 +1,5 @@
+import { workspacePath } from './workspace-path.js';
+
 const byId = id => document.getElementById(id);
 const form = byId('portfolio-form');
 const fields = byId('editor-fields');
@@ -50,7 +52,7 @@ async function request(action) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(action)
   } : {};
-  const response = await fetch('/api/portfolio', options);
+  const response = await fetch(workspacePath('/api/portfolio'), options);
   const data = await response.json().catch(() => null);
   if (!response.ok) throw new Error(data?.error ?? `Portfolio request failed (${response.status}).`);
   if (!data) throw new Error('The portfolio returned an unreadable response.');

@@ -1,4 +1,5 @@
 import { buildSummary, buildStage, buildStageNav } from './lifecycle-panel.js';
+import { workspacePath } from './workspace-path.js';
 
 const byId = id => document.getElementById(id);
 const picker = byId('delivery-run');
@@ -35,11 +36,11 @@ function linkTo(stage) {
   if (selected) query.set('id', selected);
   if (requirementsOnly) query.set('view', 'workflow');
   if (stage) query.set('stage', stage);
-  return query.size ? `/lifecycle?${query}` : '/lifecycle';
+  return workspacePath(query.size ? `/lifecycle?${query}` : '/lifecycle');
 }
 
 async function request(url) {
-  const response = await fetch(url);
+  const response = await fetch(workspacePath(url));
   if (response.status === 401) location.replace('/signin');
   if (!response.ok) throw new Error(response.status === 404 ? 'That delivery run is unavailable in this workspace.' : 'Delivery activity could not be loaded.');
   return response.json();
@@ -94,7 +95,7 @@ async function refresh() {
     }
     picker.value = selected ?? '';
     runLink.hidden = !selected || Boolean(missing);
-    if (selected) runLink.href = `/runs?id=${encodeURIComponent(selected)}`;
+    if (selected) runLink.href = workspacePath(`/runs?id=${encodeURIComponent(selected)}`);
     if (!selected && !definitions) definitions = await request('/api/delivery-stages');
     const view = selected ? await request(`/api/jobs/${encodeURIComponent(selected)}/lifecycle`) : {
       grounds: definitions.map(stage => ({ id: stage.id, title: stage.title, status: 'required', activities: [],
@@ -107,7 +108,7 @@ async function refresh() {
     latest = view;
     display(view);
     backlogLink.hidden = !view.backlog;
-    if (view.backlog) backlogLink.href = `/portfolio?run=${encodeURIComponent(view.id)}`;
+    if (view.backlog) backlogLink.href = workspacePath(`/portfolio?run=${encodeURIComponent(view.id)}`);
     start.hidden = Boolean(view.id);
     status.textContent = '';
   } catch (error) {

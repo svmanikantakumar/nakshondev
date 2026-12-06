@@ -1,8 +1,9 @@
 import { readIntake } from './intake.js';
+import { workspacePath } from './workspace-path.js';
 
 const element = id => document.getElementById(id);
 if (location.pathname === '/' && ['#runs', '#integrations'].includes(location.hash)) {
-  location.replace('/' + location.hash.slice(1));
+  location.replace(workspacePath('/' + location.hash.slice(1)));
 }
 const form = element('task-form');
 const description = element('description');
@@ -134,7 +135,7 @@ function setConnection(state) {
 }
 
 async function request(path, options) {
-  const response = await fetch(path, { headers: { Accept: 'application/json' }, ...options });
+  const response = await fetch(workspacePath(path), { headers: { Accept: 'application/json' }, ...options });
   const body = await response.json().catch(() => null);
   if (!response.ok) {
     const message = typeof body?.error === 'string' ? body.error : `Request failed (${response.status}).`;
@@ -334,14 +335,14 @@ function renderDetail(job) {
     const section = node('section', 'detail-section');
     section.append(node('h4', '', 'Work items'));
     const link = node('a', '', `Open ${backlog.count} work items in Portfolio`);
-    link.href = `/portfolio?run=${encodeURIComponent(job.id)}`;
+    link.href = workspacePath(`/portfolio?run=${encodeURIComponent(job.id)}`);
     section.append(link);
     if (backlog.published !== undefined) section.append(node('p', '', `${backlog.published} published to Azure DevOps`));
     for (const failure of backlog.failures ?? []) section.append(node('p', 'detail-error', failure.message));
     body.append(section);
   }
   const lifecycle = node('a', '', 'Open lifecycle evidence');
-  lifecycle.href = `/lifecycle?id=${encodeURIComponent(job.id)}`;
+  lifecycle.href = workspacePath(`/lifecycle?id=${encodeURIComponent(job.id)}`);
   body.append(lifecycle);
   if (stages.length) body.append(renderStages(stages));
   else if (!terminal.has(job.status)) {
@@ -472,7 +473,7 @@ form?.addEventListener('submit', async event => {
         ...(targetId ? { targetId } : {}) })
     });
     if (typeof job?.id !== 'string' || job.id.length === 0) throw new Error('The workspace did not return a run ID.');
-    location.assign(`/lifecycle?id=${encodeURIComponent(job.id)}`);
+    location.assign(workspacePath(`/lifecycle?id=${encodeURIComponent(job.id)}`));
   } catch (error) {
     formMessage.textContent = error.message;
   } finally {
@@ -492,7 +493,7 @@ if (intakeWorkflow) {
     for (const stage of stages) {
       const item = node('li');
       const link = node('a', '', stage.title);
-      link.href = `/lifecycle?stage=${encodeURIComponent(stage.id)}&view=workflow`;
+      link.href = workspacePath(`/lifecycle?stage=${encodeURIComponent(stage.id)}&view=workflow`);
       item.append(link);
       intakeWorkflow.append(item);
     }

@@ -1,3 +1,5 @@
+import { workspacePath } from './workspace-path.js';
+
 const element = id => document.getElementById(id);
 const form = element('gateway-form');
 const fields = form.elements;
@@ -11,7 +13,7 @@ let editable = false;
 let busy = false;
 
 async function request(body) {
-  const response = await fetch('/api/integrations', body ? {
+  const response = await fetch(workspacePath('/api/integrations'), body ? {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
   } : undefined);
   const result = await response.json();

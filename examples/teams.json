@@ -4,16 +4,23 @@
     {
       "id": "product",
       "name": "Product Studio",
+      "projects": [
+        { "id": "platform", "name": "Delivery Platform" },
+        { "id": "customer", "name": "Customer Portal" }
+      ],
       "members": [
         { "id": "maya", "role": "owner", "tokenEnv": "SPRINT_FOUNDRY_MEMBER_TOKEN_MAYA" },
-        { "id": "lee", "role": "viewer", "tokenEnv": "SPRINT_FOUNDRY_MEMBER_TOKEN_LEE" }
+        { "id": "lee", "role": "viewer", "tokenEnv": "SPRINT_FOUNDRY_MEMBER_TOKEN_LEE", "projects": ["customer"] }
       ]
     },
     {
       "id": "research",
       "name": "Research Lab",
+      "projects": [
+        { "id": "platform", "name": "Research Platform" }
+      ],
       "members": [
-        { "id": "ari", "role": "member", "tokenEnv": "SPRINT_FOUNDRY_MEMBER_TOKEN_ARI" }
+        { "id": "ari", "role": "member", "tokenEnv": "SPRINT_FOUNDRY_MEMBER_TOKEN_ARI", "projects": ["platform"] }
       ]
     }
   ]

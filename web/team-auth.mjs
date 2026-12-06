@@ -1,8 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { defineProjects, memberProjects, scopeId, workspaceRoles } from './team-projects.mjs';
 
-const ID = /^[a-z][a-z0-9-]{0,62}$/u;
 const KEY = /^[A-Za-z0-9_-]{43}$/u;
-const ROLES = new Set(['owner', 'member', 'viewer']);
 const HOURS = 8;
 const hash = value => createHash('sha256').update(value).digest('hex');
 
@@ -17,21 +16,22 @@ export function createTeamAuth(config, { env = process.env, now = Date.now } = {
   const tenants = new Map();
   const memberships = new Map();
   for (const tenant of config.tenants) {
-    if (typeof tenant.id !== 'string' || !ID.test(tenant.id) || tenants.has(tenant.id)
+    if (typeof tenant.id !== 'string' || !scopeId.test(tenant.id) || tenants.has(tenant.id)
       || typeof tenant.name !== 'string' || !tenant.name.trim() || tenant.name.length > 100
       || !Array.isArray(tenant.members) || !tenant.members.length) throw new Error('Configure unique tenant IDs, names, and members.');
     const names = new Set();
+    const projects = defineProjects(tenant);
     const workspace = { id: tenant.id, name: tenant.name };
     for (const member of tenant.members) {
       const token = /^SPRINT_FOUNDRY_MEMBER_TOKEN_[A-Z0-9_]+$/u.test(member.tokenEnv) && env[member.tokenEnv];
-      if (typeof member.id !== 'string' || !ID.test(member.id) || names.has(member.id) || !ROLES.has(member.role)
+      if (typeof member.id !== 'string' || !scopeId.test(member.id) || names.has(member.id) || !workspaceRoles.has(member.role)
         || typeof token !== 'string' || !KEY.test(token) || memberships.has(hash(token))) {
         throw new Error(`Configure unique member IDs, roles, and 32-byte access keys for ${tenant.id}.`);
       }
       names.add(member.id);
-      memberships.set(hash(token), { id: member.id, role: member.role, workspace });
+      memberships.set(hash(token), { id: member.id, role: member.role, workspace, projects: memberProjects(member, projects) });
     }
-    tenants.set(tenant.id, tenant);
+    tenants.set(tenant.id, { tenant, projects });
   }
   const secure = origin.protocol === 'https:';
   const cookieName = secure ? '__Host-sf-session' : 'sf-session';

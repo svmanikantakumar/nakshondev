@@ -14,7 +14,7 @@ See [the enterprise delivery architecture](docs/enterprise-architecture.md) for 
 
 A run creates its own epic, features, stories, tasks, and test cases. Open **Portfolio** from the run to review or revise those records. Azure DevOps publishing can run automatically when configured. [Portfolio and quality](docs/portfolio.md)
 
-Use **team mode** for authenticated workspaces with tenant-isolated activity and owner, member, and viewer roles. [Team workspace setup](docs/team-workspaces.md)
+Use **team mode** for authenticated organizations and projects. Each project scopes runs, portfolio, artifacts, and targets and can assign owner, member, and viewer roles independently. [Team workspace setup](docs/team-workspaces.md)
 
 **Max workers** controls concurrent turns for a job. Set the shared capacity and number of concurrent jobs with `node web/start.mjs --capacity 12 --parallel-jobs 3`. An intake plan can deliver up to four independent projects in one job. The built-in profiles cover numeric decisions, text pipelines, custom JavaScript over JSON data, and local browser apps with interactive forms. Requests that need capabilities outside the enabled profiles receive an explanation in the run.
 
@@ -68,6 +68,8 @@ The [Sprint Evidence skill](skills/sprint-evidence/SKILL.md) describes the reusa
 Use the [integration guide](docs/integrations.md) to connect VS Code Copilot, Google Antigravity, or a direct HTTP client to the workspace job API.
 
 See the [development guide](docs/development.md) for module ownership, local verification, and release steps. The [gateway contract](docs/repository-delivery.md) covers repository delivery and deployment integrations.
+
+The [enterprise readiness criteria](docs/enterprise-readiness.md) track the tested capabilities and the remaining release gates.
 
 Import `runSprint` from `sprint-foundry` in an ESM host. The core uses JavaScript data and promises, so it can run inside a web worker, service, or job without launching the CLI. The host supplies the agent invoker and artifact adapter. Node.js hosts can use `codexRunner` from `sprint-foundry/codex` and `createLocalArtifacts` from `sprint-foundry/local-artifacts`.
 

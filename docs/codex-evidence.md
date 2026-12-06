@@ -1,5 +1,11 @@
 # Codex Evidence Pack
 
+## v0.9.0 project isolation
+
+- A browser fixture signed into Product Studio, launched a run in Delivery Platform, switched to Customer Portal, and verified its separate run history. Returning to Delivery Platform showed the released artifact on a project-scoped download link.
+- The HTTP suite verified project roles, team members with different permissions per project, direct cross-project download denial, and two organizations using the same project ID. It also exercised the original single-workspace team configuration.
+- These tests verify workspace authorization and the fixture delivery path. The staging tests required for enterprise sign-off are recorded in [Enterprise readiness criteria](enterprise-readiness.md).
+
 ## v0.8.0 lifecycle navigation
 
 - A browser fixture opened Verification and validation requirements from New Task before submission. It showed independent acceptance, regression, load, security, and stress checks and four required approval roles.

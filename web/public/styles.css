@@ -45,6 +45,7 @@
 .stage-evidence ul { margin: .3rem 0; padding-left: 1.25rem; }
 .stage-evidence summary { cursor: pointer; color: var(--green); }
 .team-session { margin-left: auto; }
+.team-session select { max-width: 16rem; padding: .35rem .5rem; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); }
 .signin-page { display: grid; place-items: center; min-height: 90vh; }
 .signin-card { width: min(100%, 28rem); padding: 1.5rem; }
 .signin-card form { display: grid; gap: .6rem; }

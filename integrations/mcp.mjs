@@ -63,7 +63,8 @@ function summary(job) {
 }
 
 try {
-  const api = createApiClient(process.env.SPRINT_FOUNDRY_API_URL, { token: process.env.SPRINT_FOUNDRY_API_TOKEN });
+  const api = createApiClient(process.env.SPRINT_FOUNDRY_API_URL, { token: process.env.SPRINT_FOUNDRY_API_TOKEN,
+    project: process.env.SPRINT_FOUNDRY_PROJECT });
   const server = new Server({ name: 'sprint-foundry', version: '1.0.0' }, { capabilities: { tools: {} } });
   server.setRequestHandler(ListToolsRequestSchema, () => ({ tools }));
   server.setRequestHandler(CallToolRequestSchema, async ({ params }) => {

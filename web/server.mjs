@@ -8,6 +8,7 @@ import { deliveryLifecycle } from '../src/delivery/delivery-lifecycle.mjs';
 import { lifecycleView } from '../src/delivery/lifecycle-view.mjs';
 import { createWorkerPool } from '../src/delivery/worker-pool.mjs';
 import { createJobStore } from './jobs.mjs';
+import { projectKey, resolveProject } from './team-projects.mjs';
 
 const publicRoot = new URL('./public/', import.meta.url);
 const contentTypes = new Map([
@@ -116,7 +117,8 @@ export async function createJobServer({
     if (typeof workspace.runJob !== 'function' || typeof workspace.runsRoot !== 'string' || !workspace.runsRoot.trim()) {
       throw new Error('A workspace needs a runner and storage directory.');
     }
-    const store = await createJobStore({ runsRoot: workspace.runsRoot, runJob: workspace.runJob, parallelJobs, schedule });
+    const store = await createJobStore({ runsRoot: workspace.runsRoot, runJob: workspace.runJob,
+      parallelJobs, schedule, projectId: workspace.projectId });
     workspaces.set(id, { ...workspace, store });
   }
   return createServer(async (request, response) => {
@@ -133,11 +135,15 @@ export async function createJobServer({
       }
       const { method } = request;
       const origin = team?.auth.origin ?? `http://${host}`;
-      const { pathname } = new URL(request.url, origin);
-      const teamRoute = await resolveWorkspaceAccess({ team, origin, pathname, method, request, response });
+      const url = new URL(request.url, origin);
+      const { pathname } = url;
+      const extension = extname(pathname);
+      if ((method === 'GET' || method === 'HEAD') && contentTypes.has(extension)
+        && extension !== '.html' && await serveAsset(response, pathname, method)) return;
+      const teamRoute = await resolveWorkspaceAccess({ team, origin, url, method, request, response });
       if (teamRoute.handled) return;
       const member = teamRoute.member;
-      const scope = workspaces.get(member?.workspace.id ?? '');
+      const scope = workspaces.get(projectKey(member?.workspace.id ?? '', teamRoute.project?.id));
       if (!scope) return json(response, 403, { error: 'Workspace access is unavailable.' });
       const { store, settings, portfolio, ideBridges } = scope;
       const targets = scope.targets ?? [];
@@ -272,7 +278,8 @@ function canWrite(request, origin, { member }) {
     || Boolean(member && request.headers.authorization && !request.headers.origin));
 }
 
-async function resolveWorkspaceAccess({ team, origin, pathname, method, request, response }) {
+async function resolveWorkspaceAccess({ team, origin, url, method, request, response }) {
+  const { pathname, searchParams } = url;
   if (!team) {
     if (pathname !== '/api/session') return {};
     json(response, 200, { mode: 'personal' });
@@ -300,16 +307,28 @@ async function resolveWorkspaceAccess({ team, origin, pathname, method, request,
     return { handled: true };
   }
   const member = auth.authenticate(request);
-  if (member && pathname === '/api/session' && method === 'GET') {
-    json(response, 200, { mode: 'team', ...member });
-    return { handled: true };
-  }
-  if (member) return { member };
+  if (member) return scopeTeamRequest(member, { pathname, searchParams, method, response });
   if ((method === 'GET' || method === 'HEAD') && !pathname.startsWith('/api/')) {
     if (Object.hasOwn(pages, pathname) && pathname !== '/signin') {
       response.writeHead(302, { Location: '/signin' });
       response.end();
     } else if (!await serveAsset(response, pathname, method)) json(response, 404, { error: 'Page not found.' });
   } else json(response, 401, { error: 'Sign in to access the workspace.' });
+  return { handled: true };
+}
+
+function scopeTeamRequest(member, { pathname, searchParams, method, response }) {
+  const { project, defaultProject, unavailable } = resolveProject(member, searchParams);
+  if (unavailable) json(response, 404, { error: 'Project not found.' });
+  else if (pathname === '/api/session' && method === 'GET') {
+    const selected = project ?? defaultProject;
+    json(response, 200, { mode: 'team', ...member, role: selected?.role ?? member.role, project: selected });
+  } else if (defaultProject && pathname.startsWith('/api/')) {
+    json(response, 400, { error: 'Choose an explicit project for workspace API requests.' });
+  } else if (defaultProject && Object.hasOwn(pages, pathname)) {
+    searchParams.set('project', defaultProject.id);
+    response.writeHead(302, { Location: `${pathname === '/signin' ? '/' : pathname}?${searchParams}` });
+    response.end();
+  } else return { member: project ? { ...member, role: project.role } : member, project };
   return { handled: true };
 }

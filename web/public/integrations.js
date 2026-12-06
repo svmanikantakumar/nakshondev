@@ -1,3 +1,5 @@
+import { workspacePath } from './workspace-path.js';
+
 const pathInput = document.getElementById('bridge-path');
 const pathHint = document.getElementById('bridge-path-hint');
 const message = document.getElementById('bridge-message');
@@ -76,7 +78,7 @@ function showBridge(button, state) {
 }
 
 async function bridgeRequest(body) {
-  const response = await fetch('/api/ide-bridges', body ? {
+  const response = await fetch(workspacePath('/api/ide-bridges'), body ? {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
   } : undefined);
   const data = await response.json();
