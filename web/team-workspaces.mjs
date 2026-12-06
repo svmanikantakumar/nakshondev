@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import { createAzureDevOps } from '../src/integrations/azure-devops.mjs';
 import { configureRepositoryTargets } from '../src/delivery/repository-delivery.mjs';
 import { projectKey } from './team-projects.mjs';
+import { checkGatewayHealth } from '../src/integrations/gateway-health.mjs';
 
 export async function createTeamWorkspaces(auth, { runsRoot, makeWorkspace, env = process.env, mode }) {
   const owners = new Map();
@@ -45,6 +46,7 @@ export async function createTeamWorkspaces(auth, { runsRoot, makeWorkspace, env 
     const workspace = await makeWorkspace({ directory, configured, azureDevOps,
       autoPublish: Boolean(ado?.autoPublish), repositoryOnly: mode !== 'fixture' });
     const publicTargets = [...configured.values()].map(({ details, version }) => ({ ...details, version }));
-    return { ...workspace, runsRoot: directory, targets: publicTargets, projectId };
+    return { ...workspace, runsRoot: directory, targets: publicTargets, projectId,
+      checkTarget: targetId => checkGatewayHealth(configured.get(targetId)) };
   }
 }

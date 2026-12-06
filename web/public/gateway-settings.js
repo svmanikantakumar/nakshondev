@@ -7,6 +7,7 @@ const list = element('gateway-list');
 const message = element('gateway-message');
 const testButton = element('gateway-test');
 const newButton = element('gateway-new');
+const layers = ['frontend', 'backend', 'middleware', 'data'];
 let targets = [];
 let selected;
 let editable = false;
@@ -60,6 +61,7 @@ function select(target) {
   fields.environment.value = target?.deployment?.environment ?? '';
   fields.url.value = target?.gateway?.url ?? '';
   fields.tokenEnv.value = target?.gateway?.tokenEnv ?? '';
+  for (const layer of layers) fields[layer].value = target?.capabilities?.[layer]?.join(', ') ?? '';
   element('gateway-editor-title').textContent = editable ? target ? 'Edit delivery target' : 'New delivery target' : 'Delivery target details';
   form.querySelector('.gateway-credential').hidden = !editable;
   deploymentFields();
@@ -87,11 +89,13 @@ form.addEventListener('submit', event => {
   event.preventDefault();
   const value = name => fields[name].value.trim();
   const provider = value('deploymentProvider');
+  const capabilities = Object.fromEntries(layers.map(layer => [layer, value(layer).split(',').map(name => name.trim()).filter(Boolean)])
+    .filter(([, names]) => names.length));
   const target = {
     id: value('id'), label: value('label'),
     repository: { provider: value('repositoryProvider'), id: value('repositoryId'), ref: value('ref') },
     deployment: provider ? { provider, environment: value('environment') } : undefined,
-    gateway: { url: value('url'), tokenEnv: value('tokenEnv') }
+    gateway: { url: value('url'), tokenEnv: value('tokenEnv') }, capabilities
   };
   void perform(async () => {
     const saved = await request({ action: 'save', target });

@@ -6,6 +6,10 @@ Open **Integrations → Repositories and cloud** to save and test a target. Gate
 
 Operators can seed an empty settings store with `node web/start.mjs --targets path/to/targets.json`. Once targets are saved in the UI, the saved settings take precedence upon restart.
 
+Declare supported technology in the target form under **Supported technology**. The optional `capabilities` object accepts arbitrary technology names under `frontend`, `backend`, `middleware`, and `data`. Values are arrays. Use `"*"` as the only value in a layer when the executor accepts any technology in that layer. Omitted layers still require the gateway to confirm fit during Technology selection. Existing targets without a capability declaration keep their original gateway behavior.
+
+For a Windows Forms request, register a repository gateway backed by a Windows worker with the required .NET SDK and Desktop runtime. Choose standalone hosting and leave the target's cloud deployment unset. A capability declaration for the intake can be `{"frontend":["Windows Forms"],"backend":["C#"],"middleware":["None"],"data":["None"]}`. Use **Review setup** to check the workspace host and the selected gateway. The gateway must build and verify the application on its executor before release. [Windows Forms SDK project configuration](https://learn.microsoft.com/en-us/dotnet/core/project-sdk/msbuild-props-desktop)
+
 ```json
 [
   {

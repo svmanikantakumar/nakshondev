@@ -1,5 +1,10 @@
 # Codex Evidence Pack
 
+## v0.10.0 delivery setup review
+
+- The browser checked a Windows Forms and C# intake against the local system and detected the Windows Desktop runtime and .NET SDK. The review kept approval unavailable until a matching executor could be selected and displayed the gateway setup steps.
+- A supported fixture was reviewed, explicitly approved, and released through the same browser flow. The API suite exercised custom stack declarations, matching and incompatible targets, and selected gateway health using test responses. A real Windows Forms build and release remains a gateway verification milestone.
+
 ## v0.9.0 project isolation
 
 - A browser fixture signed into Product Studio, launched a run in Delivery Platform, switched to Customer Portal, and verified its separate run history. Returning to Delivery Platform showed the released artifact on a project-scoped download link.

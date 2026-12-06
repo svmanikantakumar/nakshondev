@@ -1,5 +1,6 @@
 import { readIntake } from './intake.js';
 import { workspacePath } from './workspace-path.js';
+import { setupReview } from './setup-review.js';
 
 const element = id => document.getElementById(id);
 if (location.pathname === '/' && ['#runs', '#integrations'].includes(location.hash)) {
@@ -13,7 +14,6 @@ const target = element('target');
 const targetField = element('target-field');
 const targetHint = element('target-hint');
 let exampleDescription = '';
-const launch = element('launch');
 const formMessage = element('form-message');
 const connection = element('connection');
 const runCount = element('run-count');
@@ -34,7 +34,6 @@ let detailSignature;
 let announcedStatus;
 let engineMode;
 let repositoryRequired = false;
-let intakeReview;
 let refreshVersion = 0;
 const deliveryTargets = new Map();
 
@@ -60,7 +59,7 @@ function updateTargetHint() {
   const selected = deliveryTargets.get(target.value);
   if (!selected) {
     const matching = [...target.options].some(option => option.value && !option.disabled);
-    targetHint.textContent = target.required ? matching ? 'Choose a target that matches your confirmed requirements.'
+    targetHint.textContent = target.dataset.repositoryRequired === 'true' ? matching ? 'Choose a target for these delivery requirements.'
       : 'No configured target matches these delivery choices.' : 'Build and verify a local release.';
     return;
   }
@@ -85,13 +84,8 @@ function matchTargets() {
       : hosting === 'standalone' && Boolean(deployment);
   }
   if (target.selectedOptions[0]?.disabled) target.value = '';
-  target.required = required;
+  target.dataset.repositoryRequired = String(required);
   updateTargetHint();
-}
-
-function reviewSnapshot() {
-  return JSON.stringify({ description: description.value.trim(), workers: workers.value,
-    targetId: target.value, intake: readIntake(form) });
 }
 
 async function configureTargets() {
@@ -429,24 +423,33 @@ element('example')?.addEventListener('click', () => {
     data: 'In memory', hosting: 'standalone', provider: 'local', environment: 'Local machine',
     scale: 'standalone', testing: 'native', peakUsers: '1' };
   for (const [key, value] of Object.entries(defaults)) form.elements.namedItem(key).value = value;
-  form.elements.namedItem('confirmed').checked = false;
   matchTargets();
   description.focus();
 });
 
 form?.addEventListener('input', event => {
-  const confirmation = form.elements.namedItem('confirmed');
-  if (event.target !== confirmation) confirmation.checked = false;
   if (event.target.name === 'hosting') {
     const provider = form.elements.namedItem('provider');
     if (event.target.value === 'standalone') provider.value = 'local';
     else if (provider.value === 'local') provider.value = '';
   }
   matchTargets();
-  if (event.target === confirmation && confirmation.checked) intakeReview = reviewSnapshot();
 });
 
-form?.addEventListener('submit', async event => {
+const post = (path, data) => request(path, {
+  method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+  body: JSON.stringify(data)
+});
+const review = form && setupReview({
+  check: data => post('/api/delivery-options', data),
+  async start(data) {
+    const job = await post('/api/jobs', data);
+    if (typeof job?.id !== 'string' || job.id.length === 0) throw new Error('The workspace did not return a run ID.');
+    location.assign(workspacePath(`/lifecycle?id=${encodeURIComponent(job.id)}`));
+  }
+});
+
+form?.addEventListener('submit', event => {
   if (event.defaultPrevented) return;
   event.preventDefault();
   const text = description.value.trim();
@@ -455,30 +458,8 @@ form?.addEventListener('submit', async event => {
     description.focus();
     return;
   }
-  if (intakeReview !== reviewSnapshot()) {
-    form.elements.namedItem('confirmed').checked = false;
-    formMessage.textContent = 'The delivery choices changed. Review and confirm them again.';
-    form.elements.namedItem('confirmed').focus();
-    return;
-  }
-  launch.disabled = true;
   formMessage.textContent = '';
-  try {
-    const workerLimit = Number(workers.value);
-    const targetId = target.value;
-    const job = await request('/api/jobs', {
-      method: 'POST',
-      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ description: text, workers: workerLimit, intake: readIntake(form),
-        ...(targetId ? { targetId } : {}) })
-    });
-    if (typeof job?.id !== 'string' || job.id.length === 0) throw new Error('The workspace did not return a run ID.');
-    location.assign(workspacePath(`/lifecycle?id=${encodeURIComponent(job.id)}`));
-  } catch (error) {
-    formMessage.textContent = error.message;
-  } finally {
-    launch.disabled = false;
-  }
+  void review({ description: text, workers: Number(workers.value), targetId: target.value || undefined, intake: readIntake(form) });
 });
 
 async function poll() {

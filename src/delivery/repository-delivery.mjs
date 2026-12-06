@@ -5,6 +5,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { requireThat } from '../runtime/contracts.mjs';
 import { deliveryLifecycle, recordStageGates } from './delivery-lifecycle.mjs';
 import { repositoryBacklog } from '../work-management/delivery-backlog.mjs';
+import { normalizeCapabilities } from '../core/technology-capabilities.mjs';
 
 const text = (value, maximum = 240) => typeof value === 'string' && value.trim() && value.length <= maximum;
 const idPattern = /^[a-z0-9][a-z0-9_-]{0,63}$/u;
@@ -17,7 +18,7 @@ export function configureRepositoryTargets(entries, env = process.env, { allowMi
   requireThat(Array.isArray(entries), 'Delivery targets must be an array.');
   const targets = new Map();
   for (const entry of entries) {
-    const { id, label, repository, deployment, gateway } = entry;
+    const { id, label, repository, deployment, gateway, capabilities } = entry;
     requireThat(typeof id === 'string' && idPattern.test(id) && !targets.has(id) && text(label),
       'Delivery target IDs must be unique and have a label.');
     requireThat(repositoryProviders.has(repository?.provider) && text(repository.id) && text(repository.ref),
@@ -32,11 +33,13 @@ export function configureRepositoryTargets(entries, env = process.env, { allowMi
       `Target ${id} requires a valid token environment variable name.`);
     const token = text(env[gateway.tokenEnv], 4096) ? env[gateway.tokenEnv] : undefined;
     requireThat(allowMissingToken || token, `Target ${id} needs its gateway token in the configured environment variable.`);
+    const technologies = normalizeCapabilities(capabilities);
     const target = {
       details: {
         id, label,
         repository: { provider: repository.provider, id: repository.id, ref: repository.ref },
-        deployment: deployment ? { provider: deployment.provider, environment: deployment.environment } : undefined
+        deployment: deployment ? { provider: deployment.provider, environment: deployment.environment } : undefined,
+        ...(technologies && { capabilities: technologies })
       },
       url: url.href.replace(/\/+$/u, ''), token, tokenEnv: gateway.tokenEnv
     };

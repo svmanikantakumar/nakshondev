@@ -3,12 +3,14 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname } from 'node:path';
 import { pipeline } from 'node:stream/promises';
-import { validateIntake } from '../src/core/intake.mjs';
+import { unsupportedLocalTechnology, validateIntake } from '../src/core/intake.mjs';
 import { deliveryLifecycle } from '../src/delivery/delivery-lifecycle.mjs';
 import { lifecycleView } from '../src/delivery/lifecycle-view.mjs';
 import { createWorkerPool } from '../src/delivery/worker-pool.mjs';
 import { createJobStore } from './jobs.mjs';
 import { projectKey, resolveProject } from './team-projects.mjs';
+import { targetFit } from '../src/core/technology-capabilities.mjs';
+import { createTechnologyChecks, deliveryOptions } from './technology-setup.mjs';
 
 const publicRoot = new URL('./public/', import.meta.url);
 const contentTypes = new Map([
@@ -69,20 +71,16 @@ async function readJob(request, maxWorkers, findTarget) {
   } catch (error) {
     return { error: error.message, status: 400 };
   }
-  if (intake.hosting === 'cloud') {
-    if (target?.deployment?.provider !== intake.provider
-      || target?.deployment?.environment !== intake.environment) {
-      return { error: 'Choose a delivery target that matches the confirmed cloud provider and environment.', status: 400 };
-    }
-  } else if (target?.deployment) {
-    return { error: 'Standalone hosting requires a delivery target without a cloud deployment.', status: 400 };
-  }
+  const mismatch = targetFit(intake, target);
+  if (mismatch) return { error: mismatch, status: 400 };
   if (['enterprise', 'unlimited'].includes(intake.scale) && !target) {
     return { error: 'Choose a repository delivery target for the confirmed scale.', status: 400 };
   }
   if (intake.testing && intake.testing !== 'native' && !target) {
     return { error: 'Choose a repository delivery target for the external testing platform.', status: 400 };
   }
+  const unsupported = !target && unsupportedLocalTechnology(intake);
+  if (unsupported) return { error: unsupported, status: 400 };
   return { description, workers, intake, targetId, targetVersion: target?.version };
 }
 
@@ -104,7 +102,7 @@ async function serveAsset(response, pathname, method) {
 
 export async function createJobServer({
   runsRoot, runJob, parallelJobs = 1, maxWorkers = 6, mode = 'codex', sampleDescription,
-  targets = [], settings, portfolio, ideBridges, team
+  targets = [], settings, portfolio, ideBridges, team, technologyChecks = createTechnologyChecks()
 }) {
   if (!Number.isSafeInteger(parallelJobs) || parallelJobs < 1
     || !Number.isSafeInteger(maxWorkers) || maxWorkers < 1) {
@@ -147,8 +145,8 @@ export async function createJobServer({
       if (!scope) return json(response, 403, { error: 'Workspace access is unavailable.' });
       const { store, settings, portfolio, ideBridges } = scope;
       const targets = scope.targets ?? [];
-      const available = settings
-        ? settings.list().filter(target => target.credentialReady) : targets;
+      const catalog = settings ? settings.list() : targets;
+      const available = catalog.filter(target => target.credentialReady !== false);
       const findTarget = id => {
         if (!settings) return targets.find(target => target.id === id);
         const target = settings.targets.get(id);
@@ -159,7 +157,33 @@ export async function createJobServer({
           repositoryRequired: Boolean(team && mode !== 'fixture') });
       }
       if (pathname === '/api/targets' && method === 'GET') {
-        return json(response, 200, available.map(({ id, label, repository, deployment }) => ({ id, label, repository, deployment })));
+        return json(response, 200, available.map(({ id, label, repository, deployment, capabilities }) => ({
+          id, label, repository, deployment, capabilities
+        })));
+      }
+      if (pathname === '/api/delivery-options' && method === 'POST') {
+        if (request.headers.origin && request.headers.origin !== origin) {
+          return json(response, 403, { error: 'Review setup from the local workspace.' });
+        }
+        const input = await readJson(request);
+        if (input.error) return json(response, input.status, { error: input.error });
+        let intake;
+        try { intake = validateIntake({ ...input.body.intake, confirmed: true }); }
+        catch (error) { return json(response, 400, { error: error.message }); }
+        const options = deliveryOptions(intake, catalog, Boolean(team && mode !== 'fixture'));
+        const selected = options.targets.find(target => target.id === input.body.targetId);
+        const checkTarget = settings?.test ?? scope.checkTarget;
+        const hostChecks = technologyChecks(intake, input.body.refresh === true);
+        if (selected?.ready && checkTarget) {
+          try {
+            await checkTarget(selected.id);
+            selected.connected = true;
+          } catch (error) {
+            selected.ready = false;
+            selected.reason = error.code ? 'Could not check the gateway connection.' : error.message;
+          }
+        }
+        return json(response, 200, { ...options, checks: await hostChecks });
       }
       if (pathname === '/api/delivery-stages' && method === 'GET') return json(response, 200, deliveryLifecycle);
       const lifecycle = pathname.match(/^\/api\/jobs\/([\da-f-]+)\/lifecycle$/u);
@@ -207,7 +231,8 @@ export async function createJobServer({
       }
       if (pathname === '/api/integrations' && method === 'GET') {
         return json(response, 200, { editable: Boolean(settings), targets: settings?.list() ?? available.map(target => ({
-          id: target.id, label: target.label, repository: target.repository, deployment: target.deployment, credentialReady: true
+          id: target.id, label: target.label, repository: target.repository, deployment: target.deployment,
+          capabilities: target.capabilities, credentialReady: true
         })) });
       }
       if (settings && pathname === '/api/integrations' && method === 'POST') {

@@ -25,6 +25,8 @@
   border-radius: 7px; background: var(--card); color: var(--ink);
 }
 .gateway-credential { grid-column: 1 / -1; }
+.gateway-capabilities { margin: 1rem 0 0; padding: .65rem .75rem .75rem; border: 1px solid var(--line); border-radius: 7px; }
+.gateway-capabilities > .field-note { margin: 0 0 .55rem; }
 .gateway-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: 1rem; }
 .gateway-list { list-style: none; padding: 0; margin: 0 0 .8rem; }
 .gateway-list li { margin-bottom: .65rem; }

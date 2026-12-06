@@ -11,7 +11,6 @@ export function readIntake(form) {
     environment: value('environment'),
     scale: value('scale'),
     testing: value('testing'),
-    peakUsers: Number(value('peakUsers')),
-    confirmed: controls.namedItem('confirmed')?.checked === true
+    peakUsers: Number(value('peakUsers'))
   };
 }

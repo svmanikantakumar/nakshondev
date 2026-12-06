@@ -7,6 +7,7 @@
   <title>New task | Sprint Foundry</title>
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/lifecycle.css">
+  <link rel="stylesheet" href="/setup-review.css">
   <script type="module" src="/session.js"></script>
   <script type="module" src="/app.js"></script>
 </head>
@@ -130,13 +131,8 @@
             <a class="field-note" href="/integrations">Configure delivery targets</a>
           </div>
 
-          <label class="intake-confirm" for="intake-confirmed">
-            <input id="intake-confirmed" name="confirmed" type="checkbox" required>
-            I confirm the request, technology, capacity, and delivery choices.
-          </label>
-
           <div class="form-footer">
-            <button class="primary-button" id="launch" type="submit"><span aria-hidden="true">↗</span> <span>Start delivery</span></button>
+            <button class="primary-button" id="launch" type="submit">Review setup</button>
             <p class="form-message" id="form-message" role="status"></p>
           </div>
         </form>
@@ -148,5 +144,17 @@
       </aside>
     </div>
   </main>
+  <dialog id="setup-review" class="card setup-review" aria-labelledby="setup-title">
+    <div class="setup-review-heading">
+      <h2 id="setup-title">Review delivery setup</h2>
+      <button class="copy-button" id="setup-back" type="button" autofocus>Back to request</button>
+    </div>
+    <p id="setup-status" role="status"></p>
+    <div id="setup-results"></div>
+    <div class="setup-review-actions">
+      <button id="setup-refresh" class="copy-button" type="button">Check again</button>
+      <button id="setup-confirm" class="primary-button" type="button" disabled>Approve and start</button>
+    </div>
+  </dialog>
 </body>
 </html>

@@ -33,6 +33,7 @@ Use `SPRINT_FOUNDRY_API_URL` in the MCP configuration to reach another port on t
 | --- | --- |
 | `GET /api/config` | Get the run mode and worker limits. |
 | `GET /api/targets` | List available [repository delivery targets](repository-delivery.md). |
+| `POST /api/delivery-options` | Review `{ intake, targetId?, refresh? }` before confirming a task. Returns host tool checks, local delivery support, and project-scoped targets with compatibility and selected gateway health. |
 | `POST /api/jobs` | Send JSON with `description`, confirmed `intake`, and optional `workers` and `targetId`. Returns HTTP 202 and an ID. |
 | `GET /api/jobs` | List delivery jobs. |
 | `GET /api/jobs/{id}` | Get the current report and verified artifact links. |

@@ -1,6 +1,7 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { configureRepositoryTargets } from '../src/delivery/repository-delivery.mjs';
+import { checkGatewayHealth } from '../src/integrations/gateway-health.mjs';
 
 export async function createIntegrationSettings({ path, entries, env = process.env, request = fetch }) {
   let saved;
@@ -33,21 +34,6 @@ export async function createIntegrationSettings({ path, entries, env = process.e
       pending = operation.catch(() => {});
       return operation;
     },
-    async test(id) {
-      const target = targets.get(id);
-      if (!target?.token) throw new Error('Save a target and configure its gateway credential first.');
-      let response;
-      try {
-        response = await request(target.url + '/health', {
-          headers: { Authorization: `Bearer ${target.token}` },
-          redirect: 'error', signal: AbortSignal.timeout(5000)
-        });
-      } catch {
-        throw new Error('The configured gateway could not be reached.');
-      }
-      await response.body?.cancel();
-      if (!response.ok) throw new Error(`Gateway health check returned HTTP ${response.status}.`);
-      return { connected: true };
-    }
+    test: id => checkGatewayHealth(targets.get(id), request)
   };
 }

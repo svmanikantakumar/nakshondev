@@ -1,4 +1,5 @@
 import { requireThat } from '../runtime/contracts.mjs';
+import { normalizeTechnology } from './technology-capabilities.mjs';
 
 const scaleTypes = new Set(['standalone', 'small', 'medium', 'enterprise', 'unlimited']);
 const cloudProviders = new Set(['aws', 'google-cloud', 'azure-government', 'gcc', 'custom']);
@@ -36,7 +37,7 @@ const delegated = /^(?:platform chooses|let (?:the platform|sprint foundry) choo
 export function unsupportedLocalTechnology(intake, profile) {
   if (!intake) return undefined;
   for (const [field, supported] of Object.entries(answers)) {
-    if (!supported.test(intake[field]) && !delegated.test(intake[field])) {
+    if (!supported.test(normalizeTechnology(intake[field])) && !delegated.test(intake[field])) {
       return `The local runtime cannot deliver the selected ${field} technology (${intake[field]}). Choose a repository target that supports it.`;
     }
   }

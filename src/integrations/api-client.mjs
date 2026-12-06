@@ -41,6 +41,9 @@ export function createApiClient(base = 'http://127.0.0.1:4173', { token, project
   return {
     config: () => request('/api/config'),
     targets: () => request('/api/targets'),
+    deliveryOptions: (intake, targetId) => request('/api/delivery-options', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ intake, targetId })
+    }),
     submit: (description, workers, targetId, intake) => request('/api/jobs', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ description, workers, targetId, intake })

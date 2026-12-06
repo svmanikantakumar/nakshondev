@@ -63,6 +63,16 @@
                   <span class="field-note">Enter the backend environment variable name. Keep the token itself out of this form.</span>
                 </label>
               </div>
+              <fieldset class="gateway-capabilities">
+                <legend>Supported technology</legend>
+                <p class="field-note">Enter comma-separated names for each layer the target supports. Leave an undeclared layer blank. Use * only when the executor accepts any choice for that layer.</p>
+                <div class="gateway-fields">
+                  <label>Frontend<input name="frontend" maxlength="600" placeholder="Windows Forms, React"></label>
+                  <label>Backend<input name="backend" maxlength="600" placeholder="C#, Python"></label>
+                  <label>Middleware<input name="middleware" maxlength="600" placeholder="None, gRPC"></label>
+                  <label>Data<input name="data" maxlength="600" placeholder="None, PostgreSQL"></label>
+                </div>
+              </fieldset>
               <div class="gateway-actions">
                 <button type="submit" class="launch-button">Save target</button>
                 <button class="copy-button" type="button" id="gateway-test" disabled>Test connection</button>
