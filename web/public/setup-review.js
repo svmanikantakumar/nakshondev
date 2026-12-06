@@ -82,8 +82,8 @@ function deliveryPaths(data, draft, select) {
   if (!data.local.ready || data.targets.some(target => !target.ready)) {
     const guide = node('ol');
     const first = node('li');
-    first.append(settingsLink(), document.createTextNode(' with the repository, gateway URL, and credential reference.'));
-    guide.append(first, node('li', 'Declare the supported stack and test the connection. In team mode, ask the workspace operator to configure the project target.'),
+    first.append(settingsLink(), document.createTextNode(' with the repository, gateway URL, and gateway token.'));
+    guide.append(first, node('li', 'Declare the supported stack and test the connection. In a team workspace, a project owner can manage delivery targets.'),
       node('li', 'Return here, select Check again, and choose the matching executor.'));
     section.append(node('h3', 'Complete repository setup'), guide);
   }

@@ -39,30 +39,46 @@ test('gateway settings persist without secrets and test the saved gateway only',
 
 test('the browser can save and test an integration and select it for delivery', async () => {
   const root = await mkdtemp(join(tmpdir(), 'sf-integrations-api-'));
-  const tokenEnv = 'SPRINT_FOUNDRY_GATEWAY_TOKEN_TEST';
-  const settings = await createIntegrationSettings({
-    path: join(root, 'settings.json'), entries: [], env: { [tokenEnv]: 'temporary-test-token' },
-    request: async () => new Response(null, { status: 204 })
-  });
+  const path = join(root, 'settings.json');
+  const checks = [];
+  const options = { path, entries: [], env: {}, async request(url, { headers }) {
+    checks.push([url, headers.Authorization]);
+    return new Response(null, { status: 204 });
+  } };
+  const settings = await createIntegrationSettings(options);
   const server = await createJobServer({ runsRoot: join(root, 'runs'), settings,
     runJob: async () => ({ status: 'blocked' }) });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const origin = `http://127.0.0.1:${server.address().port}`;
-  const save = { action: 'save', target: { id: 'test', label: 'Test gateway',
+  const save = { action: 'save', token: 'temporary-test-token', target: { id: 'test', label: 'Test gateway',
     repository: { provider: 'git', id: 'example/repo', ref: 'main' },
-    gateway: { url: 'https://gateway.example', tokenEnv } } };
+    gateway: { url: 'https://gateway.example' } } };
   const post = (body, from = origin) => fetch(origin + '/api/integrations', {
     method: 'POST', headers: { Origin: from, 'Content-Type': 'application/json' },
     body: JSON.stringify(body)
   });
   try {
     assert.equal((await post(save, 'https://example.com')).status, 403);
-    assert.equal((await post(save)).status, 200);
+    const saved = await (await post(save)).json();
+    assert.deepEqual(saved, { ...save.target, credentialReady: true });
     assert.deepEqual(await (await post({ action: 'test', id: 'test' })).json(), { connected: true });
+    assert.equal(checks.at(-1)[1], 'Bearer temporary-test-token');
+    const redirected = { ...save.target, gateway: { url: 'https://different.example' } };
+    assert.equal((await post({ action: 'save', target: redirected })).status, 400);
+    assert.equal((await post({ ...save, token: 'invalid token' })).status, 400);
+    assert.equal((await post({ ...save, token: 'replacement-test-token' })).status, 200);
+    assert.equal((await post({ action: 'save', target: save.target })).status, 200);
+    const version = settings.targets.get('test').version;
+    const reloaded = await createIntegrationSettings(options);
+    assert.equal(reloaded.targets.get('test').version, version);
+    assert.deepEqual(await reloaded.test('test'), { connected: true });
+    assert.deepEqual(checks.at(-1), ['https://gateway.example/health', 'Bearer replacement-test-token']);
     const targets = await (await fetch(origin + '/api/targets')).json();
     assert.deepEqual(targets, [{ id: 'test', label: 'Test gateway', repository: save.target.repository }]);
-    assert.doesNotMatch(await (await fetch(origin + '/api/integrations')).text(), /temporary-test-token/);
+    const stored = await readFile(path, 'utf8');
+    assert.doesNotMatch(stored, /(?:temporary|replacement)-test-token/);
+    assert.doesNotMatch(await (await fetch(origin + '/api/integrations')).text(), /(?:temporary|replacement)-test-token|"credential":/);
   } finally {
     server.closeAllConnections();
     await new Promise(resolve => server.close(resolve));

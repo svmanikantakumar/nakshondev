@@ -110,8 +110,11 @@ test('legacy team sessions scope runs, lifecycle, portfolio, artifacts and targe
   assert.deepEqual((await (await request('/api/targets', alice)).json()).map(target => target.id), ['alpha']);
   assert.deepEqual((await (await request('/api/targets', bob)).json()).map(target => target.id), ['beta']);
   const integrations = await (await request('/api/integrations', alice)).json();
-  assert.equal(integrations.editable, false);
-  assert.doesNotMatch(JSON.stringify(integrations), /SPRINT_FOUNDRY_|test-gateway-token|gateway.example/);
+  assert.equal(integrations.editable, true);
+  assert.doesNotMatch(JSON.stringify(integrations), /test-gateway-token/);
+  const readOnly = await (await request('/api/integrations', viewer)).json();
+  assert.equal(readOnly.editable, false);
+  assert.doesNotMatch(JSON.stringify(readOnly), /SPRINT_FOUNDRY_|test-gateway-token|gateway.example/);
   const save = { action: 'save', item: { type: 'epic', title: 'Alpha work', status: 'ready' } };
   assert.equal((await request('/api/portfolio', { ...browser, body: save })).status, 403);
   assert.equal((await request('/api/portfolio', { ...viewer, body: save })).status, 403);
@@ -162,6 +165,18 @@ test('project membership scopes reads, writes and downloads within and across or
   assert.equal((await request('/api/jobs?project=public&project=internal', owner)).status, 404);
   assert.deepEqual(await (await request('/api/targets?project=internal', owner)).json(), []);
   assert.deepEqual((await (await request('/api/targets?project=public', other)).json()).map(target => target.id), ['beta']);
+
+  const integration = { action: 'save', token: 'internal-gateway-token', target: {
+    ...alpha.targets[0], id: 'new-executor', gateway: { url: 'https://internal.example' }
+  } };
+  const settingsPath = '/api/integrations?project=internal';
+  assert.equal((await request(settingsPath, { ...reader, body: integration })).status, 404);
+  assert.equal((await request(settingsPath, { ...mixed, body: integration })).status, 403);
+  const registered = await request(settingsPath, { ...owner, body: integration });
+  assert.equal(registered.status, 200);
+  assert.doesNotMatch(await registered.text(), /internal-gateway-token/);
+  assert.deepEqual((await (await request('/api/targets?project=internal', owner)).json()).map(target => target.id), ['new-executor']);
+  assert.deepEqual((await (await request('/api/targets?project=public', owner)).json()).map(target => target.id), ['alpha']);
 
   const save = { action: 'save', item: { type: 'epic', title: 'Public project work', status: 'ready' } };
   assert.equal((await request('/api/portfolio?project=public', { ...owner, body: save })).status, 200);

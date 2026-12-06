@@ -12,6 +12,7 @@ let targets = [];
 let selected;
 let editable = false;
 let busy = false;
+let dirty = false;
 
 async function request(body) {
   const response = await fetch(workspacePath('/api/integrations'), body ? {
@@ -50,6 +51,7 @@ function deploymentFields() {
 
 function select(target) {
   selected = target;
+  dirty = false;
   form.reset();
   fields.label.value = target?.label ?? '';
   fields.id.value = target?.id ?? '';
@@ -60,7 +62,9 @@ function select(target) {
   fields.deploymentProvider.value = target?.deployment?.provider ?? '';
   fields.environment.value = target?.deployment?.environment ?? '';
   fields.url.value = target?.gateway?.url ?? '';
-  fields.tokenEnv.value = target?.gateway?.tokenEnv ?? '';
+  element('gateway-credential-note').textContent = target?.credentialReady
+    ? 'A token is configured. Leave blank to keep it, or enter a new token to replace it.'
+    : 'Paste the bearer token issued by your delivery gateway. Add it before testing the connection.';
   for (const layer of layers) fields[layer].value = target?.capabilities?.[layer]?.join(', ') ?? '';
   element('gateway-editor-title').textContent = editable ? target ? 'Edit delivery target' : 'New delivery target' : 'Delivery target details';
   form.querySelector('.gateway-credential').hidden = !editable;
@@ -70,9 +74,13 @@ function select(target) {
 
 function controls() {
   for (const control of fields) control.disabled = busy || !editable;
-  testButton.disabled = busy || !editable || !selected?.credentialReady;
+  testControls();
   newButton.disabled = busy || !editable;
   renderList();
+}
+
+function testControls() {
+  testButton.disabled = busy || dirty || !editable || !selected?.credentialReady;
 }
 
 async function perform(operation) {
@@ -95,13 +103,14 @@ form.addEventListener('submit', event => {
     id: value('id'), label: value('label'),
     repository: { provider: value('repositoryProvider'), id: value('repositoryId'), ref: value('ref') },
     deployment: provider ? { provider, environment: value('environment') } : undefined,
-    gateway: { url: value('url'), tokenEnv: value('tokenEnv') }, capabilities
+    gateway: { url: value('url') }, capabilities
   };
+  const token = value('gatewayToken') || undefined;
   void perform(async () => {
-    const saved = await request({ action: 'save', target });
+    const saved = await request({ action: 'save', target, token });
     targets = [...targets.filter(item => item.id !== saved.id), saved].sort((a, b) => a.label.localeCompare(b.label));
     select(saved);
-    message.textContent = saved.credentialReady ? 'Target saved.' : 'Target saved. Configure its credential before use.';
+    message.textContent = saved.credentialReady ? 'Target saved. Select Test connection to verify it.' : 'Target saved. Add a gateway token to test the connection.';
     window.dispatchEvent(new Event('delivery-targets-changed'));
   });
 });
@@ -112,6 +121,10 @@ newButton.addEventListener('click', () => {
   fields.label.focus();
 });
 fields.deploymentProvider.addEventListener('change', deploymentFields);
+form.addEventListener('input', () => {
+  dirty = true;
+  testControls();
+});
 testButton.addEventListener('click', () => void perform(async () => {
   await request({ action: 'test', id: selected.id });
   message.textContent = 'Gateway health check passed.';
@@ -119,6 +132,6 @@ testButton.addEventListener('click', () => void perform(async () => {
 
 void perform(async () => {
   ({ targets, editable } = await request());
-  if (!editable) message.textContent = 'Gateway settings are available when the workspace runs in live mode.';
+  if (!editable) message.textContent = 'A project owner can configure gateways in a live workspace.';
   select(targets[0]);
 });

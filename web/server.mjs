@@ -147,6 +147,7 @@ export async function createJobServer({
       const targets = scope.targets ?? [];
       const catalog = settings ? settings.list() : targets;
       const available = catalog.filter(target => target.credentialReady !== false);
+      const canEditIntegrations = Boolean(settings && (!member || member.role === 'owner'));
       const findTarget = id => {
         if (!settings) return targets.find(target => target.id === id);
         const target = settings.targets.get(id);
@@ -230,12 +231,13 @@ export async function createJobServer({
         }
       }
       if (pathname === '/api/integrations' && method === 'GET') {
-        return json(response, 200, { editable: Boolean(settings), targets: settings?.list() ?? available.map(target => ({
+        return json(response, 200, { editable: canEditIntegrations, targets: canEditIntegrations ? catalog : catalog.map(target => ({
           id: target.id, label: target.label, repository: target.repository, deployment: target.deployment,
-          capabilities: target.capabilities, credentialReady: true
+          capabilities: target.capabilities, credentialReady: target.credentialReady !== false
         })) });
       }
       if (settings && pathname === '/api/integrations' && method === 'POST') {
+        if (!canEditIntegrations) return json(response, 403, { error: 'Only project owners can manage gateways.' });
         if (!canWrite(request, origin, teamRoute)) {
           return json(response, 403, { error: 'Save settings from the local workspace.' });
         }
@@ -247,7 +249,7 @@ export async function createJobServer({
         try {
           const target = input.body.action === 'test'
             ? await settings.test(input.body.id)
-            : await settings.save(input.body.target);
+            : await settings.save(input.body.target, input.body.token);
           return json(response, 200, target);
         } catch (error) {
           return json(response, 400, { error: error.code ? 'Could not save the integration settings.' : error.message });

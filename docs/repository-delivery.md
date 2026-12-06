@@ -1,10 +1,12 @@
 # Repository delivery gateways
 
-Sprint Foundry runs repository delivery through a gateway configured by the workspace operator. A target combines one Git repository and ref with an optional deployment environment. Select that target on the New task form or pass its ID through HTTP or MCP.
+Sprint Foundry runs repository delivery through a gateway. A target combines one Git repository and ref with an optional deployment environment. Select that target on the New task form or pass its ID through HTTP or MCP.
 
-Open **Integrations → Repositories and cloud** to save and test a target. Gateway credentials are read from backend environment variables whose names begin with `SPRINT_FOUNDRY_GATEWAY_TOKEN_`. The workspace stores the endpoint and variable name locally. The token value is never returned to the browser or written to the settings file. **Test connection** makes a bearer-authenticated `GET /health` against the saved gateway without starting a delivery.
+Open **Integrations → Repositories and cloud → New target**. Enter the repository, gateway URL, and the **Gateway token** issued by that gateway. Save the target, then select **Test connection**. This checks the saved gateway's `GET /health` with the token. In team mode, project owners manage targets in their assigned projects. Return to **Review setup** and select the target when it is ready.
 
-Operators can seed an empty settings store with `node web/start.mjs --targets path/to/targets.json`. Once targets are saved in the UI, the saved settings take precedence upon restart.
+To rotate a token, select the target, enter the replacement token, and save. Leaving the field blank keeps the existing token for the saved URL. Changing the URL of a target with an existing credential requires entering a token for the new gateway. Tokens are encrypted in the local settings store with a key file in that workspace directory. Restrict access to the directory and keep both files out of Git. The UI never receives the saved token back.
+
+Existing targets using `SPRINT_FOUNDRY_GATEWAY_TOKEN_` environment variables continue to work. Operators can import legacy targets with `--targets` in personal mode or `targets` in the team configuration. Once targets are saved in the UI, the saved settings take precedence upon restart.
 
 Declare supported technology in the target form under **Supported technology**. The optional `capabilities` object accepts arbitrary technology names under `frontend`, `backend`, `middleware`, and `data`. Values are arrays. Use `"*"` as the only value in a layer when the executor accepts any technology in that layer. Omitted layers still require the gateway to confirm fit during Technology selection. Existing targets without a capability declaration keep their original gateway behavior.
 

@@ -59,8 +59,8 @@
                 </select></label>
                 <label id="gateway-environment" hidden>Environment<input name="environment" placeholder="staging"></label>
                 <label>Gateway URL<input name="url" required type="url" placeholder="https://gateway.example/delivery"></label>
-                <label class="gateway-credential">Credential reference<input name="tokenEnv" required spellcheck="false" placeholder="SPRINT_FOUNDRY_GATEWAY_TOKEN_STAGING">
-                  <span class="field-note">Enter the backend environment variable name. Keep the token itself out of this form.</span>
+                <label class="gateway-credential">Gateway token<input name="gatewayToken" type="password" maxlength="4096" autocomplete="new-password" spellcheck="false" aria-describedby="gateway-credential-note">
+                  <span class="field-note" id="gateway-credential-note">Paste the bearer token issued by your delivery gateway.</span>
                 </label>
               </div>
               <fieldset class="gateway-capabilities">

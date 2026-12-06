@@ -29,9 +29,10 @@ export function configureRepositoryTargets(entries, env = process.env, { allowMi
     requireThat((url.protocol === 'https:' || (url.protocol === 'http:'
       && ['127.0.0.1', '[::1]'].includes(url.hostname))) && !url.username && !url.password
       && !url.search && !url.hash, `Target ${id} requires a trusted HTTPS gateway or a loopback gateway.`);
-    requireThat(typeof gateway.tokenEnv === 'string' && /^[A-Z][A-Z0-9_]*$/u.test(gateway.tokenEnv),
+    requireThat((allowMissingToken && gateway.tokenEnv === undefined)
+      || (typeof gateway.tokenEnv === 'string' && /^[A-Z][A-Z0-9_]*$/u.test(gateway.tokenEnv)),
       `Target ${id} requires a valid token environment variable name.`);
-    const token = text(env[gateway.tokenEnv], 4096) ? env[gateway.tokenEnv] : undefined;
+    const token = gateway.tokenEnv && text(env[gateway.tokenEnv], 4096) ? env[gateway.tokenEnv] : undefined;
     requireThat(allowMissingToken || token, `Target ${id} needs its gateway token in the configured environment variable.`);
     const technologies = normalizeCapabilities(capabilities);
     const target = {

@@ -1,5 +1,10 @@
 # Codex Evidence Pack
 
+## v0.10.1 gateway credentials in the UI
+
+- In a Windows browser, an isolated workspace saved a Windows Forms and C# delivery target using only the Integrations form. The token input cleared after save, and the authenticated health check passed against a loopback gateway fixture.
+- The automated suite verified replacement, persistence after reopening the settings store, restrictions on sending a saved credential to a new endpoint, and project-owner authorization across tenant and project scopes.
+
 ## v0.10.0 delivery setup review
 
 - The browser checked a Windows Forms and C# intake against the local system and detected the Windows Desktop runtime and .NET SDK. The review kept approval unavailable until a matching executor could be selected and displayed the gateway setup steps.

@@ -1,2 +1,5 @@
 runs/
 node_modules/
+integration-targets.json
+integration-targets.json.tmp
+integration-targets.json.key*
