@@ -36,6 +36,25 @@ function verifyReview(profile, brief, review) {
   if (review.additionalCases !== undefined) profile.checkCases(brief, review.additionalCases, 0);
 }
 
+async function integratePackage(verify, profile, context, iteration) {
+  try {
+    const { handle, results, releaseCommand, digest } = await verify(context);
+    requireThat(Array.isArray(results) && results.length === context.checks.length,
+      'Release verifier must return one result per executable check.');
+    const verification = context.checks.map(({ suite, input, expected }, index) => {
+      const { actual, error } = results[index] ?? {};
+      return { suite, input, expected, actual, error, passed: !error && profile.matches(actual, expected) };
+    });
+    iteration.packageChecks = verification;
+    if (digest) iteration.packageDigest = digest;
+    iteration.integration.status = verification.every(check => check.passed) ? 'completed' : 'failed';
+    return { handle, verification, releaseCommand, digest };
+  } catch (error) {
+    iteration.integration = { status: 'failed', error: error.message };
+    throw error;
+  }
+}
+
 export async function runSprint({
   brief, artifacts, invoke, profile = decisionProfile,
   previousAcceptance = [], configuration = {}, mode = 'integration', maxAttempts = 3
@@ -148,23 +167,17 @@ export async function runSprint({
       report.iterations.push(iteration);
       const reviewContext = { ...context, candidate, checks };
       const validateReview = value => verifyReview(profile, brief, value);
+      iteration.integration = { status: 'running' };
+      await checkpoint();
+      const { handle, verification, releaseCommand, digest } = await integratePackage(verify, profile, {
+        attempt, brief, candidate, checks, acceptance: [...brief.acceptance, ...retainedAcceptance]
+      }, iteration);
       await runTogether(testers.slice(0, 2).map(async tester => {
         const review = await act(tester, {
           ...reviewContext, reviews: []
         }, validateReview);
         reviews.push({ ...review, tester });
       }));
-      const { handle, results, releaseCommand, digest } = await verify({
-        attempt, brief, candidate, checks, acceptance: [...brief.acceptance, ...retainedAcceptance]
-      });
-      requireThat(Array.isArray(results) && results.length === checks.length,
-        'Release verifier must return one result per executable check.');
-      const verification = checks.map(({ suite, input, expected }, index) => {
-        const { actual, error } = results[index] ?? {};
-        return { suite, input, expected, actual, error, passed: !error && profile.matches(actual, expected) };
-      });
-      iteration.packageChecks = verification;
-      if (digest) iteration.packageDigest = digest;
       const releaseTester = testers[2];
       const releaseReview = await act(releaseTester, {
         ...reviewContext, reviews, releaseCommand, packageChecks: verification, packageDigest: digest

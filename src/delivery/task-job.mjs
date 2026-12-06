@@ -21,6 +21,7 @@ export function createTaskRunner({ plan, invokeFor, configuration, mode, capacit
       role: 'planner', stage: 'Understand the request and define acceptance',
       status: 'running', startedAt, ...configuration.planner
     };
+    let technology;
     const accepted = intake ? [{
       role: 'intake', stage: 'User confirmed architecture and deployment requirements',
       status: 'completed', startedAt, finishedAt: startedAt
@@ -29,8 +30,8 @@ export function createTaskRunner({ plan, invokeFor, configuration, mode, capacit
     await update({ status: 'planning', report: structuredClone(report) });
     const unsupported = unsupportedLocalTechnology(intake);
     if (unsupported) {
-      planStage.status = 'blocked';
-      planStage.finishedAt = new Date().toISOString();
+      report.stages = accepted;
+      recordTechnology(unsupported);
       return finish('blocked', unsupported);
     }
     let taskPlan;
@@ -56,11 +57,16 @@ export function createTaskRunner({ plan, invokeFor, configuration, mode, capacit
     } finally {
       planStage.finishedAt = new Date().toISOString();
     }
-    if (taskPlan.unsupported) return finish('blocked', taskPlan.unsupported);
-    for (const { profile } of taskPlan.projects) {
-      const mismatch = unsupportedLocalTechnology(intake, profile.id);
-      if (mismatch) return finish('blocked', mismatch);
+    if (taskPlan.unsupported) {
+      planStage.status = 'blocked';
+      planStage.error = taskPlan.unsupported;
+      return finish('blocked', taskPlan.unsupported);
     }
+    const examples = taskPlan.projects.reduce((total, project) => total + project.brief.acceptance.length, 0);
+    planStage.subStages = [{ id: 'acceptance-criteria', status: 'passed', evidence: `${examples} validated acceptance cases` }];
+    const mismatch = taskPlan.projects.map(({ profile }) => unsupportedLocalTechnology(intake, profile.id)).find(Boolean);
+    recordTechnology(mismatch, taskPlan.projects.map(({ profile }) => profile.id));
+    if (mismatch) return finish('blocked', mismatch);
 
     projects = taskPlan.projects;
     snapshots = new Array(projects.length).fill(null);
@@ -69,7 +75,7 @@ export function createTaskRunner({ plan, invokeFor, configuration, mode, capacit
     async function publish(index, snapshot) {
       snapshots[index] = snapshot;
       report.projects = snapshots.filter(Boolean);
-      report.stages = [...accepted, planStage, ...report.projects.flatMap(project =>
+      report.stages = [...accepted, planStage, technology, ...report.projects.flatMap(project =>
         project.stages.map(stage => ({ ...stage, project: project.project })))];
       report.iterations = report.projects.flatMap(project =>
         project.iterations.map(iteration => ({ ...iteration, project: project.project })));
@@ -112,6 +118,18 @@ export function createTaskRunner({ plan, invokeFor, configuration, mode, capacit
     }
     const result = await finish('released');
     return { ...result, artifacts: [...artifacts, { name: 'evidence.json', path: 'evidence.json' }] };
+
+    function recordTechnology(error, profiles = []) {
+      const timestamp = new Date().toISOString();
+      technology = { role: 'technology-selection', stage: 'Local technology preflight',
+        status: error ? 'blocked' : 'completed', startedAt: timestamp, finishedAt: timestamp, error,
+        subStages: [
+          { id: 'stack-fit', status: error ? 'failed' : 'passed', evidence: error ?? profiles.join(', ') },
+          { id: 'hosting-and-data', status: error ? 'not-run' : 'passed', evidence: error ? undefined : 'Selected profiles fit the local runtime.' }
+        ],
+        approvals: intake?.confirmed ? [{ role: 'requester', status: 'approved', evidence: 'Confirmed project intake' }] : [] };
+      report.stages = [...report.stages, technology];
+    }
 
     async function saveBacklog(status, publish = false) {
       if (recordBacklog && projects) {

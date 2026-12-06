@@ -1,5 +1,10 @@
 # Codex Evidence Pack
 
+## v0.8.0 lifecycle navigation
+
+- A browser fixture opened Verification and validation requirements from New Task before submission. It showed independent acceptance, regression, load, security, and stress checks and four required approval roles.
+- Submitting confirmed intake opened the run lifecycle directly. The fixture showed a failed first attempt, a passing second attempt, and verified downloads in Production readiness. The recorded local backend checks cover acceptance and regression. Load, security, stress, and deployment require a configured repository or deployment target.
+
 ## v0.7.0 lifecycle and tenant verification
 
 - Two browser identities signed into separate fixture tenants on one platform process. The first submitted a delivery and inspected its lifecycle, including the first failed attempt, the second attempt's five passing executable and packaged checks, and all three reviewer verdicts. The second tenant could not see that run.

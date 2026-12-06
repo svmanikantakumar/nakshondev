@@ -10,7 +10,9 @@ Every browser, HTTP, or MCP submission needs confirmed architecture intake. Sele
 
 See [the enterprise delivery architecture](docs/enterprise-architecture.md) for stage ownership, evidence, platform boundaries, and production rollout criteria.
 
-Open **Lifecycle** from a run to follow live stages, approvals, verification, and release lineage. A run creates its own epic, features, stories, tasks, and test cases. Open **Portfolio** from the run to review or revise those records. Azure DevOps publishing can run automatically when configured. [Portfolio and quality](docs/portfolio.md)
+**Start delivery** opens **Lifecycle** for the new run. Use the stage navigation to open Planning, Technology selection, Architecture, UX design, Development, Integrations, Verification and validation, Production readiness, Deployment, or Post-deployment verification. Each view shows its own checks and approvals. Use **Workflow requirements** to inspect them before starting a run. [Stage ownership and execution](docs/enterprise-architecture.md)
+
+A run creates its own epic, features, stories, tasks, and test cases. Open **Portfolio** from the run to review or revise those records. Azure DevOps publishing can run automatically when configured. [Portfolio and quality](docs/portfolio.md)
 
 Use **team mode** for authenticated workspaces with tenant-isolated activity and owner, member, and viewer roles. [Team workspace setup](docs/team-workspaces.md)
 

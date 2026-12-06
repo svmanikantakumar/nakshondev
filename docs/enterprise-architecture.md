@@ -24,6 +24,8 @@ The requester supplies the outcome and reviews the frontend, backend, middleware
 
 The gateway can keep a stage pending while a required reviewer has yet to approve. Sprint Foundry checks the resulting attestations against the [gateway contract](repository-delivery.md) before dispatching the next stage.
 
+Lifecycle opens on the current stage after submission. Every stage has a link that preserves the selected run and can be opened directly. The run view shows recorded gateway evidence or local execution evidence. Local runs use profile validation, packaged checks, and independent tester verdicts. Local load, security, and stress checks require a repository target. A local package is downloadable after its release gate passes. Deployment and post-deployment verification require a target with a configured environment. Production readiness precedes deployment so the rollback and operational checks can gate it.
+
 ## Platform boundaries
 
 - **Intake and delivery policy** own confirmed choices and reject incompatible targets before dispatch.

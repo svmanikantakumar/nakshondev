@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#f5f6ef">
   <title>New task | Sprint Foundry</title>
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/lifecycle.css">
   <script type="module" src="/session.js"></script>
   <script type="module" src="/app.js"></script>
 </head>
@@ -31,18 +32,11 @@
   <main class="shell workspace-page" id="main">
     <div class="intro">
       <div>
-        <p class="kicker">Autonomous delivery workspace</p>
-        <h1>Describe the work.</h1>
-        <p class="intro-text">Sprint Foundry plans, builds, verifies, and packages your task.</p>
+        <h1>Start a delivery</h1>
+        <p class="intro-text">Describe the outcome, confirm the delivery choices, and follow each stage through release.</p>
       </div>
-      <ol class="flow" aria-label="Delivery workflow">
-        <li data-phase="planning">Plan</li>
-        <li data-phase="running">Build</li>
-        <li data-phase="verifying">Verify</li>
-        <li data-phase="released">Release</li>
-      </ol>
     </div>
-
+    <div class="intake-layout">
       <section class="card task-card" id="new-task" aria-labelledby="task-title">
         <div class="card-heading">
           <span class="section-mark section-mark-new" aria-hidden="true">+</span>
@@ -53,11 +47,11 @@
             <label for="description">What should we build?</label>
             <button class="text-button" type="button" id="example">Use an example</button>
           </div>
-          <textarea id="description" name="description" required maxlength="4000" placeholder="Describe the outcome and what a successful result should do." aria-describedby="description-hint"></textarea>
+          <textarea id="description" name="description" required maxlength="12000" placeholder="Describe the outcome and what a successful result should do." aria-describedby="description-hint"></textarea>
           <p class="field-note" id="description-hint">Include inputs, expected behavior, and any edge cases you care about.</p>
 
           <fieldset class="project-intake" id="project-intake" aria-describedby="intake-hint">
-            <legend>Architecture preflight</legend>
+            <legend>Technology and environment</legend>
             <p class="field-note" id="intake-hint">Enter a technology, “None,” or “Platform chooses” for each layer. Choose where the release should run and estimate its peak load.</p>
             <div class="intake-grid">
               <label for="intake-frontend">Frontend
@@ -114,10 +108,6 @@
                 </select>
               </label>
             </div>
-            <label class="intake-confirm" for="intake-confirmed">
-              <input id="intake-confirmed" name="confirmed" type="checkbox" required>
-              I reviewed and confirm the architecture and capacity choices above.
-            </label>
           </fieldset>
 
           <div class="workers">
@@ -131,14 +121,19 @@
             </div>
           </div>
 
-          <div class="target-field" id="target-field" hidden>
+          <div class="target-field" id="target-field">
             <label for="target">Delivery target</label>
             <select id="target" name="target" aria-describedby="target-hint">
-              <option value="">Local prototype</option>
+              <option value="">Local delivery</option>
             </select>
             <p class="field-note" id="target-hint">Build and verify a local release.</p>
             <a class="field-note" href="/integrations">Configure delivery targets</a>
           </div>
+
+          <label class="intake-confirm" for="intake-confirmed">
+            <input id="intake-confirmed" name="confirmed" type="checkbox" required>
+            I confirm the request, technology, capacity, and delivery choices.
+          </label>
 
           <div class="form-footer">
             <button class="primary-button" id="launch" type="submit"><span aria-hidden="true">↗</span> <span>Start delivery</span></button>
@@ -146,7 +141,12 @@
           </div>
         </form>
       </section>
-
+      <aside class="card intake-workflow" aria-labelledby="intake-workflow-title">
+        <h2 id="intake-workflow-title">Delivery stages</h2>
+        <ol id="intake-workflow-stages" class="ground-nav"></ol>
+        <a href="/lifecycle?view=workflow">Review workflow requirements</a>
+      </aside>
+    </div>
   </main>
 </body>
 </html>

@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Delivery lifecycle | Sprint Foundry</title>
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/lifecycle.css">
   <script type="module" src="/session.js"></script>
   <script type="module" src="/lifecycle.js"></script>
 </head>
@@ -23,16 +24,27 @@
     </div>
   </header>
   <main class="shell workspace-page" id="main">
-    <h1>Delivery lifecycle</h1>
-    <div class="lifecycle-toolbar" id="lifecycle-toolbar" hidden>
-      <label for="delivery-run">Delivery run</label>
-      <select id="delivery-run"></select>
-      <a id="open-run">Open run</a>
-      <a id="open-backlog" hidden>Open backlog</a>
-    </div>
+    <header class="ground-header">
+      <h1>Delivery lifecycle</h1>
+      <div class="lifecycle-toolbar" id="lifecycle-toolbar">
+        <label for="delivery-run">Delivery run</label>
+        <select id="delivery-run"></select>
+        <a id="open-run" hidden>Open run</a>
+        <a id="open-backlog" hidden>Open backlog</a>
+      </div>
+      <div id="lifecycle-summary"></div>
+    </header>
     <p id="lifecycle-status" role="status">Loading delivery runs…</p>
     <a id="start-delivery" href="/" hidden>Start a delivery</a>
-    <article id="lifecycle-view" hidden></article>
+    <div id="lifecycle-layout" class="lifecycle-layout" hidden>
+      <aside class="card ground-sidebar">
+        <nav aria-label="Lifecycle stages">
+          <ol id="lifecycle-stages" class="ground-nav"></ol>
+        </nav>
+        <a id="follow-stage" href="/lifecycle" hidden>Follow current stage</a>
+      </aside>
+      <article id="lifecycle-view" class="card ground-detail" aria-labelledby="ground-title"></article>
+    </div>
   </main>
 </body>
 </html>

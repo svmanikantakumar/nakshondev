@@ -97,8 +97,12 @@ test('repository delivery gates deployment on verified immutable artifacts and h
       assert.equal(stage.subStages.length, 5);
       assert.ok(observed.some(view => view.stages.some(entry => entry.role === 'verification'
         && entry.status === 'awaiting-approval' && entry.approvals.every(review => review.status === 'pending'))));
-      if (fault === 'none') assert.deepEqual(stage.verification, { testsPassed: 12, testsFailed: 0, plannedCases: 1, peakUsers: 20 });
-      else assert.equal(lifecycleView(result).stages.find(entry => entry.role === 'production-readiness').status, 'not-run');
+      const grounds = lifecycleView(result).grounds;
+      const verificationGround = grounds.find(entry => entry.id === 'verification');
+      assert.deepEqual(verificationGround.checks.map(check => check.id), ['acceptance', 'regression', 'load', 'security', 'stress']);
+      assert.deepEqual(verificationGround.approvals.map(review => review.role), ['acceptance', 'regression', 'security', 'release']);
+      if (fault === 'none') assert.deepEqual(verificationGround.verification, { testsPassed: 12, testsFailed: 0, plannedCases: 1, peakUsers: 20 });
+      else assert.equal(grounds.find(entry => entry.id === 'production-readiness').status, 'not-run');
       assert.doesNotMatch(JSON.stringify(result), /test-secret/);
     }
   } finally {

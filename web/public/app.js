@@ -20,7 +20,7 @@ const runList = element('run-list');
 const detail = element('run-detail');
 const notice = element('activity-notice');
 const announcement = element('run-announcement');
-const phases = [...document.querySelectorAll('[data-phase]')];
+const intakeWorkflow = element('intake-workflow-stages');
 const empty = detail?.firstElementChild;
 const terminal = new Set(['released', 'failed', 'blocked', 'completed']);
 const clock = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -58,9 +58,9 @@ function providerName(provider) {
 function updateTargetHint() {
   const selected = deliveryTargets.get(target.value);
   if (!selected) {
-    const { hosting, scale } = readIntake(form);
-    targetHint.textContent = hosting === 'cloud' || ['enterprise', 'unlimited'].includes(scale)
-      ? 'Choose a configured repository target that matches these requirements.' : 'Build and verify a local release.';
+    const matching = [...target.options].some(option => option.value && !option.disabled);
+    targetHint.textContent = target.required ? matching ? 'Choose a target that matches your confirmed requirements.'
+      : 'No configured target matches these delivery choices.' : 'Build and verify a local release.';
     return;
   }
   const repository = [providerName(selected.repository?.provider), selected.repository?.ref].filter(Boolean).join(' ');
@@ -75,7 +75,7 @@ function matchTargets() {
   for (const option of target.options) {
     if (!option.value) {
       option.disabled = required;
-      option.textContent = required ? 'Choose a delivery target' : 'Local prototype';
+      option.textContent = required ? 'Choose a delivery target' : 'Local delivery';
       continue;
     }
     const deployment = deliveryTargets.get(option.value)?.deployment;
@@ -85,7 +85,6 @@ function matchTargets() {
   }
   if (target.selectedOptions[0]?.disabled) target.value = '';
   target.required = required;
-  targetField.hidden = !required && deliveryTargets.size === 0;
   updateTargetHint();
 }
 
@@ -193,26 +192,6 @@ function selectRun(id) {
   void refresh();
 }
 
-function currentPhase(job) {
-  if (job?.status === 'released') return 3;
-  if (job?.status === 'verifying') return 2;
-  const stages = job?.report?.stages;
-  if (Array.isArray(stages) && stages.some(stage => /test|verif/i.test(stage.role ?? '') && stage.role !== 'testDeveloper')) return 2;
-  if (job?.status === 'running') return 1;
-  if (job?.status === 'planning') return 0;
-  return -1;
-}
-
-function renderFlow(job) {
-  const current = currentPhase(job);
-  phases.forEach((phase, index) => {
-    phase.classList.toggle('is-current', index === current);
-    phase.classList.toggle('is-complete', index < current);
-    if (index === current) phase.setAttribute('aria-current', 'step');
-    else phase.removeAttribute('aria-current');
-  });
-}
-
 function renderStages(stages) {
   const section = node('section', 'detail-section');
   section.append(node('h4', '', 'Delivery stages'));
@@ -311,7 +290,6 @@ function renderDetail(job) {
   ]);
   if (signature === detailSignature) return;
   detailSignature = signature;
-  renderFlow(job);
   if (!job) {
     detail.replaceChildren(empty);
     return;
@@ -494,7 +472,7 @@ form?.addEventListener('submit', async event => {
         ...(targetId ? { targetId } : {}) })
     });
     if (typeof job?.id !== 'string' || job.id.length === 0) throw new Error('The workspace did not return a run ID.');
-    location.assign(`/runs?id=${encodeURIComponent(job.id)}`);
+    location.assign(`/lifecycle?id=${encodeURIComponent(job.id)}`);
   } catch (error) {
     formMessage.textContent = error.message;
   } finally {
@@ -509,5 +487,16 @@ async function poll() {
 
 void configure();
 void configureTargets();
+if (intakeWorkflow) {
+  void request('/api/delivery-stages').then(stages => {
+    for (const stage of stages) {
+      const item = node('li');
+      const link = node('a', '', stage.title);
+      link.href = `/lifecycle?stage=${encodeURIComponent(stage.id)}&view=workflow`;
+      item.append(link);
+      intakeWorkflow.append(item);
+    }
+  }).catch(() => {});
+}
 window.addEventListener('delivery-targets-changed', configureTargets);
 if (detail) void poll();

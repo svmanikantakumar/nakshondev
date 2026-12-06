@@ -151,5 +151,12 @@ test('a blocked sprint retains its release-verification finding and exposes no d
   assert.equal(lifecycle.status, 'blocked');
   assert.equal(lifecycle.stages[0].status, 'failed');
   assert.equal(lifecycle.error, job.error);
+  const catalog = await (await fetch(`${base}/api/delivery-stages`)).json();
+  assert.deepEqual(lifecycle.grounds.map(stage => stage.id), catalog.map(stage => stage.id));
+  const quality = lifecycle.grounds.find(stage => stage.id === 'verification');
+  assert.deepEqual(quality.checks.filter(check => check.status === 'requires-target').map(check => check.id),
+    ['load', 'security', 'stress']);
+  assert.equal(lifecycle.grounds.find(stage => stage.id === 'deployment').status, 'not-applicable');
+  assert.equal(lifecycle.grounds.find(stage => stage.id === 'production-readiness').status, 'failed');
   assert.equal((await fetch(`${base}/api/jobs/${id}/artifacts/0`)).status, 404);
 });

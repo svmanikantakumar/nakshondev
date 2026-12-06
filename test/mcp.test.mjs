@@ -73,6 +73,11 @@ test('the MCP bridge and HTTP API share a complete delivery and release', async 
     const persisted = await http.get(id);
     assert.equal(persisted.status, job.status);
     assert.deepEqual(persisted.intake, confirmedIntake);
+    const lifecycle = await (await fetch(`${base}/api/jobs/${id}/lifecycle`)).json();
+    assert.equal(lifecycle.grounds.find(stage => stage.id === 'technology-selection').status, 'completed');
+    assert.equal(lifecycle.grounds.find(stage => stage.id === 'integration').checks[0].status, 'passed');
+    assert.equal(lifecycle.grounds.find(stage => stage.id === 'verification').status, 'local-checks-passed');
+    assert.equal(lifecycle.grounds.find(stage => stage.id === 'production-readiness').approvals[0].status, 'approved');
     const archive = await fetch(job.artifacts.find(artifact => artifact.name.endsWith('.zip')).url);
     assert.equal(archive.status, 200);
     assert.equal(Buffer.from(await archive.arrayBuffer()).readUInt32LE(), 0x04034b50);
